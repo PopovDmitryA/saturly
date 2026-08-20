@@ -106,31 +106,32 @@
     z-index: 1;
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    padding: 1.75rem clamp(1.25rem, 5vw, 3.5rem);
+    gap: 1rem;
+    padding: 2rem clamp(1.25rem, 5vw, 3.5rem);
   }
   .mark {
     display: flex;
     align-items: flex-end;
-    gap: 3px;
-    height: 34px;
+    gap: 4px;
+    height: 52px;
   }
   .mark i {
     display: block;
-    width: 5px;
+    width: 7px;
     background: var(--fg);
-    border-radius: 2px;
+    border-radius: 3px;
   }
   .mark i:nth-child(1) { height: 100%; }
-  .mark i:nth-child(2) { height: 62%; width: 8px; background: var(--dawn-1); }
+  .mark i:nth-child(2) { height: 62%; width: 12px; background: var(--dawn-1); }
   .mark i:nth-child(3) { height: 84%; }
-  .mark i:nth-child(4) { height: 48%; width: 3px; }
-  .mark i:nth-child(5) { height: 92%; width: 6px; background: var(--dawn-2); }
+  .mark i:nth-child(4) { height: 48%; width: 5px; }
+  .mark i:nth-child(5) { height: 92%; width: 9px; background: var(--dawn-2); }
   .wordmark {
     font-family: "Sora", sans-serif;
     font-weight: 800;
-    font-size: clamp(1.6rem, 3.2vw, 2rem);
-    letter-spacing: -0.02em;
+    font-size: clamp(2.3rem, 5vw, 3.1rem);
+    letter-spacing: -0.03em;
+    line-height: 1;
   }
   main {
     position: relative;
