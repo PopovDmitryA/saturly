@@ -1,0 +1,24 @@
+{
+  "name": "saturly",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-08-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS"
+  },
+  "routes": [
+    { "pattern": "saturly.run", "custom_domain": true },
+    { "pattern": "www.saturly.run", "custom_domain": true },
+    { "pattern": "saturly.com", "custom_domain": true },
+    { "pattern": "www.saturly.com", "custom_domain": true },
+    { "pattern": "saturly.uk", "custom_domain": true },
+    { "pattern": "www.saturly.uk", "custom_domain": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "saturly",
+      "database_id": "f9f632e2-15a2-44fa-a293-655a028b651b"
+    }
+  ]
+}
