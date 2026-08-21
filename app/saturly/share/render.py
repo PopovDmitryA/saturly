@@ -238,3 +238,50 @@ def story_athlete(data: dict) -> Image.Image:
         fill=MUTED,
     )
     return img
+
+
+def story_milestone(data: dict) -> Image.Image:
+    """Карточка вехи 9:16: «CLUB 250», «NEW COUNTRY» — самый шарабельный сюжет.
+
+    Плашка-акцент сверху, крупный заголовок, детали, бренд. Формат один на все
+    виды вех — отличаются только текст плашки и заголовок.
+    """
+    img, draw = _base_canvas(STORY_SIZE)
+
+    _brand(draw, 84, STORY_TOP, scale=1.2)
+
+    badge = (data.get("badge") or "MILESTONE").upper()
+    bfont = _font("sora", 40, "Bold")
+    bw = draw.textbbox((0, 0), badge, font=bfont)[2] + 72
+    by = STORY_TOP + 140
+    draw.rounded_rectangle([84, by, 84 + bw, by + 92], radius=999, fill=(58, 34, 44), outline=DAWN_2, width=2)
+    draw.text((84 + 36, by + 22), badge, font=bfont, fill=DAWN_1)
+
+    title = data.get("title", "")
+    tfont = _fit_text(draw, title, "sora", "ExtraBold", 912, 96, min_size=52)
+    draw.text((84, by + 170), title, font=tfont, fill=FG)
+
+    detail = data.get("detail")
+    if detail:
+        dfont = _fit_text(draw, detail, "inter", "Medium", 912, 40, min_size=28)
+        draw.text((84, by + 300), detail, font=dfont, fill=MUTED)
+
+    when = data.get("when")
+    if when:
+        draw.text((84, by + 370), when, font=_font("inter", 32, "Regular"), fill=FAINT)
+
+    # Контекст истории: номер финиша, локаций, стран — чтобы веха имела масштаб.
+    tiles = data.get("tiles", [])[:4]
+    tile_w, tile_h, gap = 444, 210, 24
+    y0 = by + 480
+    for i, (value, label) in enumerate(tiles):
+        col, row = i % 2, i // 2
+        x0 = 84 + col * (tile_w + gap)
+        y = y0 + row * (tile_h + gap)
+        _tile(draw, (x0, y, x0 + tile_w, y + tile_h), value, label, accent=(i == 0), value_size=60, label_size=24)
+
+    name = data.get("name")
+    if name:
+        draw.text((84, STORY_SIZE[1] - STORY_BOTTOM - 64), name, font=_font("sora", 40, "Bold"), fill=FG)
+    draw.text((84, STORY_SIZE[1] - STORY_BOTTOM), "saturly.run", font=_font("sora", 36, "Bold"), fill=MUTED)
+    return img

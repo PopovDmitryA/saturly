@@ -382,17 +382,44 @@ def load_event_halls(limit_events: int | None = None, top: int = 100, only_missi
 
     print(f"залы славы: {len(slugs)} площадок")
     done = 0
-    with source_db() as sconn, app_db() as conn:
-        for slug in slugs:
+    with app_db() as conn:
+        # Соединение с источником живёт через SSH-туннель и может оборваться
+        # посреди многочасового прогона. Держим его в переменной и при обрыве
+        # пересоздаём, повторяя ту же площадку — прогон доезжает до конца сам.
+        source_cm = source_db()
+        sconn = source_cm.__enter__()
+        try:
+            for slug in slugs:
+                for attempt in (1, 2, 3):
+                    try:
+                        _hall_for_event(sconn, conn, slug, by_slug.get(slug, [slug]), top)
+                        done += 1
+                        break
+                    except Exception as exc:
+                        conn.rollback()
+                        message = str(exc).lower()
+                        broken = "closed" in message or "eof" in message or "terminat" in message
+                        if broken and attempt < 3:
+                            print(f"  {slug}: соединение оборвалось, переподключаюсь ({attempt})")
+                            try:
+                                source_cm.__exit__(None, None, None)
+                            except Exception:
+                                pass
+                            import time as _time
+
+                            _time.sleep(5 * attempt)
+                            source_cm = source_db()
+                            sconn = source_cm.__enter__()
+                            continue
+                        print(f"  {slug}: пропущена ({exc})")
+                        break
+                if done and done % 100 == 0:
+                    print(f"  обработано {done}/{len(slugs)}")
+        finally:
             try:
-                _hall_for_event(sconn, conn, slug, by_slug.get(slug, [slug]), top)
-            except Exception as exc:  # одна площадка не должна ронять весь прогон
-                print(f"  {slug}: пропущена ({exc})")
-                conn.rollback()
-                continue
-            done += 1
-            if done % 100 == 0:
-                print(f"  обработано {done}/{len(slugs)}")
+                source_cm.__exit__(None, None, None)
+            except Exception:
+                pass
     print(f"залы славы готовы: {done} площадок")
 
 

@@ -84,3 +84,29 @@ class TestRun:
                 run_number=1, position=1, finish_time_sec=1500, age_grade=None, series=1)
         assert r.is_junior is False
         assert r.distance_km == 5.0
+
+
+class TestCompare:
+    def test_head_to_head_score(self):
+        from datetime import date as d
+
+        from saturly.services.athletes import AthleteProfile, RunView, compare
+
+        def prof(aid, runs_spec):
+            p = AthleteProfile(athlete_id=aid, name=f"A{aid}", age_category=None, gender=None)
+            for i, (slug, day, sec) in enumerate(runs_spec, start=1):
+                r = Run(slug=slug, event_name=slug, run_date=day, run_number=None,
+                        position=None, finish_time_sec=sec, age_grade=None)
+                p.history.append(RunView(run=r, index=i, is_pb=False, is_course_pb=False,
+                                         visit_number=1, delta_prev_sec=None))
+            return p
+
+        a = prof(1, [("x", d(2024, 1, 6), 1500), ("x", d(2024, 1, 13), 1500), ("y", d(2024, 1, 20), 1400)])
+        b = prof(2, [("x", d(2024, 1, 6), 1600), ("x", d(2024, 1, 13), 1500), ("z", d(2024, 1, 20), 1400)])
+        result = compare(a, b)
+        # Общих стартов два: 6 янв (a быстрее) и 13 янв (вровень)
+        assert result["together_total"] == 2
+        assert result["a_faster"] == 1
+        assert result["level"] == 1
+        assert result["b_faster"] == 0
+        assert result["shared_events"] == 1  # только «x»

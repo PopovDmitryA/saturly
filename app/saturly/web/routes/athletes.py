@@ -141,3 +141,30 @@ async def athlete_map(request: Request, athlete_id: int):
             "horizons": svc.farthest_horizons(profile),
         },
     )
+
+
+@router.get("/compare")
+async def compare_page(request: Request, a: int, b: int):
+    """Head-to-head. Вход — только по прямой ссылке или «Compare with me»:
+    публичного поиска участников по имени на сайте сознательно нет."""
+    user = await current_user(request)
+    for athlete_id in (a, b):
+        me = bool(user and user.athlete_id == athlete_id)
+        if await _is_opted_out(athlete_id) and not me:
+            raise HTTPException(status_code=404)
+
+    pa = await svc.load_profile(a)
+    pb = await svc.load_profile(b)
+    if not pa.exists or not pb.exists:
+        raise HTTPException(status_code=404)
+
+    return tpl.render(
+        request,
+        "athletes/compare.html",
+        {
+            "title": f"{pa.display_name} vs {pb.display_name}",
+            "a": pa,
+            "b": pb,
+            "cmp": svc.compare(pa, pb),
+        },
+    )

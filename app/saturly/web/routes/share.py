@@ -206,3 +206,79 @@ async def share_athlete(athlete_id: int):
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=3600", "Content-Disposition": "inline; filename=saturly.png"},
     )
+
+
+# Плашки-акценты по видам вех. Текст короткий и капсом — это шапка карточки.
+_MILESTONE_BADGES = {
+    "first_run": "FIRST FINISH",
+    "run_club": "NEW CLUB",
+    "location_club": "LOCAL LEGEND",
+    "new_country": "NEW COUNTRY",
+    "new_location": "NEW LOCATION",
+    "pb": "PERSONAL BEST",
+    "win": "FIRST FINISHER",
+}
+
+
+@router.get("/share/athlete/{athlete_id}/milestone.png")
+async def share_milestone(athlete_id: int, kind: str, when: str):
+    """Карточка конкретной вехи. Веха адресуется парой (вид, дата) —
+    стабильного идентификатора у неё нет, она пересчитывается из истории."""
+    async with session_scope() as db:
+        opted_out = (
+            await db.execute(
+                text("SELECT 1 FROM athlete_optouts WHERE athlete_id = :a"), {"a": athlete_id}
+            )
+        ).first()
+    if opted_out:
+        raise HTTPException(status_code=404)
+
+    profile = await asvc.load_profile(athlete_id, with_challenges=False)
+    if not profile.exists:
+        raise HTTPException(status_code=404)
+
+    try:
+        target_date = date.fromisoformat(when)
+    except ValueError:
+        raise HTTPException(status_code=400) from None
+
+    milestone = next(
+        (m for m in profile.milestones if m.kind == kind and m.when == target_date), None
+    )
+    if milestone is None:
+        raise HTTPException(status_code=404)
+
+    def build():
+        # Масштаб на день вехи: сколько финишей/локаций/стран было К ЭТОМУ моменту.
+        upto = [v for v in profile.history if v.run.run_date <= target_date]
+        events_upto = len({v.run.slug for v in upto})
+        countries_upto = len({v.run.iso2 for v in upto if v.run.iso2})
+        best_upto = min((v.run.finish_time_sec for v in upto if not v.run.is_junior), default=None)
+        # У гео-вех и клубов заголовок — сама суть (страна, площадка, «250 finishes»),
+        # иначе он дублирует плашку сверху.
+        if kind in ("new_country", "new_location") and milestone.detail:
+            title, detail = milestone.detail, None
+        else:
+            title, detail = milestone.title, milestone.detail
+        return render.story_milestone(
+            {
+                "badge": _MILESTONE_BADGES.get(kind, "MILESTONE"),
+                "title": title,
+                "detail": detail,
+                "when": target_date.strftime("%-d %B %Y"),
+                "name": profile.display_name,
+                "tiles": [
+                    (str(len(upto)), "finishes"),
+                    (str(events_upto), "locations"),
+                    (format_time(best_upto), "best time"),
+                    (str(countries_upto), "countries"),
+                ],
+            }
+        )
+
+    payload = _cached(f"milestone-{athlete_id}-{kind}-{when}", build)
+    return Response(
+        payload,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400", "Content-Disposition": "inline; filename=saturly.png"},
+    )

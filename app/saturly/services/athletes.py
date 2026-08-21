@@ -692,3 +692,75 @@ def recent_activity_window(p: AthleteProfile) -> datetime | None:
     if not p.last_run_date:
         return None
     return datetime.combine(p.last_run_date, datetime.min.time(), tzinfo=UTC)
+
+
+def compare(a: AthleteProfile, b: AthleteProfile) -> dict:
+    """Сравнение двух бегунов: сводка бок о бок + история общих стартов.
+
+    Формулировки итога нейтральные («faster on the day», не «победа») — сюда
+    приходят сравнивать себя с друзьями, обижать никого не нужно.
+    """
+    a_runs = {(v.run.slug, v.run.run_date): v for v in a.history}
+    together: list[dict] = []
+    a_faster = b_faster = level = 0
+    for v in b.history:
+        key = (v.run.slug, v.run.run_date)
+        mine = a_runs.get(key)
+        if mine is None:
+            continue
+        delta = mine.run.finish_time_sec - v.run.finish_time_sec
+        if delta < 0:
+            a_faster += 1
+        elif delta > 0:
+            b_faster += 1
+        else:
+            level += 1
+        together.append(
+            {
+                "slug": v.run.slug,
+                "event_name": v.run.event_name,
+                "date": v.run.run_date,
+                "a_time": mine.run.finish_time_sec,
+                "b_time": v.run.finish_time_sec,
+                "a_position": mine.run.position,
+                "b_position": v.run.position,
+                "delta": delta,
+            }
+        )
+    together.sort(key=lambda x: x["date"], reverse=True)
+
+    def row(label, va, vb, fmt="number", lower_wins=False):
+        return {"label": label, "a": va, "b": vb, "format": fmt, "lower_wins": lower_wins}
+
+    rows = [
+        row("Finishes", a.total_runs, b.total_runs),
+        row("Locations", a.total_events, b.total_events),
+        row("Countries", a.total_countries, b.total_countries),
+        row("Personal best", a.pb_sec, b.pb_sec, "time", lower_wins=True),
+        row("Best age grade", a.best_age_grade, b.best_age_grade, "percent"),
+        row("Volunteer shifts", a.volunteer_credits, b.volunteer_credits),
+        row("Wins", a.wins, b.wins),
+        row(
+            "Longest streak",
+            a.challenges["streak"].value if "streak" in a.challenges else None,
+            b.challenges["streak"].value if "streak" in b.challenges else None,
+        ),
+        row(
+            "p-index",
+            a.challenges["p_index"].value if "p_index" in a.challenges else None,
+            b.challenges["p_index"].value if "p_index" in b.challenges else None,
+        ),
+    ]
+
+    # Из истории, а не из сводок по площадкам: история — первоисточник.
+    shared_events = {v.run.slug for v in a.history} & {v.run.slug for v in b.history}
+
+    return {
+        "rows": rows,
+        "together": together[:50],
+        "together_total": len(together),
+        "a_faster": a_faster,
+        "b_faster": b_faster,
+        "level": level,
+        "shared_events": len(shared_events),
+    }

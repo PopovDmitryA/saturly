@@ -37,6 +37,9 @@
       </div>
       <div class="row">
         <button class="btn" id="share-btn" data-athlete="{{ p.athlete_id }}" data-name="{{ p.display_name }}">Share</button>
+        {% if user and user.athlete_id and user.athlete_id != p.athlete_id %}
+          <a class="btn secondary" href="/compare?a={{ user.athlete_id }}&b={{ p.athlete_id }}">Compare with me</a>
+        {% endif %}
         <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/challenges">Achievements</a>
         <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/map">Map</a>
       </div>
@@ -331,7 +334,12 @@
               </div>
             {% endif %}
           </div>
-          <div class="when">{{ m.when | date_fmt('short') }}</div>
+          <div class="when">
+            {{ m.when | date_fmt('short') }}
+            <button class="btn ghost sm share-milestone" title="Share this milestone"
+                    data-kind="{{ m.kind }}" data-when="{{ m.when | date_fmt('iso') }}"
+                    data-title="{{ m.title }}" style="margin-left:.5rem">↗</button>
+          </div>
         </div>
       {% endfor %}
     </div>
@@ -440,6 +448,35 @@
       btn.disabled = false;
       btn.textContent = 'Share';
     }
+  });
+})();
+
+// Кнопки «↗» у вех: рендерим карточку конкретной вехи и отдаём в шторку.
+(function () {
+  var athleteId = document.getElementById('share-btn');
+  athleteId = athleteId ? athleteId.dataset.athlete : null;
+  if (!athleteId) return;
+  document.querySelectorAll('.share-milestone').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      b.disabled = true;
+      try {
+        var url = '/share/athlete/' + athleteId + '/milestone.png?kind=' +
+          encodeURIComponent(b.dataset.kind) + '&when=' + encodeURIComponent(b.dataset.when);
+        var resp = await fetch(url);
+        if (!resp.ok) throw new Error('render failed');
+        var blob = await resp.blob();
+        var file = new File([blob], 'saturly-milestone.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: b.dataset.title, text: b.dataset.title + ' — saturly.run' });
+        } else {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'saturly-milestone.png';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        }
+      } catch (e) {} finally { b.disabled = false; }
+    });
   });
 })();
 </script>
