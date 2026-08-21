@@ -227,14 +227,14 @@ METRICS: dict[str, dict] = {
         "title": "Fastest times",
         "expr": "pb_sec",
         "desc": False,
-        "min": "pb_sec IS NOT NULL AND pb_sec >= 720",
+        "min": "pb_sec IS NOT NULL AND pb_sec >= 780",
         "format": "time",
     },
     "age_grade": {
         "title": "Best age grade",
         "expr": "best_age_grade",
         "desc": True,
-        "min": "best_age_grade IS NOT NULL AND best_age_grade <= 150",
+        "min": "best_age_grade IS NOT NULL AND best_age_grade <= 102",
         "format": "percent",
     },
     "volunteering": {
