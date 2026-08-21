@@ -39,6 +39,8 @@ CREATE INDEX IF NOT EXISTS ix_profiles_runs ON athlete_profiles (total_runs DESC
 
 -- Рейтинги. Строки лежат готовыми: витрина только читает нужный срез.
 -- scope: world | country:<iso2> | event:<slug>
+-- Место (rank) не уникально: при ничьей два бегуна делят место. Поэтому
+-- первичный ключ — по бегуну, а место лежит обычной колонкой с индексом.
 CREATE TABLE IF NOT EXISTS ranking_entries (
     metric       text NOT NULL,
     scope        text NOT NULL,
@@ -49,10 +51,11 @@ CREATE TABLE IF NOT EXISTS ranking_entries (
     value        numeric(14, 4) NOT NULL,
     value_text   text,
     extra        jsonb,
-    PRIMARY KEY (metric, scope, gender, rank)
+    PRIMARY KEY (metric, scope, gender, athlete_id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_ranking_athlete ON ranking_entries (athlete_id);
+CREATE INDEX IF NOT EXISTS ix_ranking_rank ON ranking_entries (metric, scope, gender, rank);
 
 -- Метаданные рейтинга: когда собран, сколько всего участников, порог входа.
 CREATE TABLE IF NOT EXISTS ranking_meta (
