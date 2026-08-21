@@ -528,6 +528,10 @@ def nearest_not_done(p: AthleteProfile, limit: int = 5) -> list[dict]:
     for e in catalog.active():
         if e.slug in done or e.lat is None or e.lon is None:
             continue
+        # Юниорские старты — только для детей 4–14 лет: взрослому как «следующая
+        # цель» они не годятся.
+        if e.series == 2:
+            continue
         out.append(
             {
                 "slug": e.slug,
@@ -552,7 +556,7 @@ def farthest_horizons(p: AthleteProfile, limit: int = 3) -> list[dict]:
     done = {e.slug for e in p.events}
     out = []
     for e in catalog.active():
-        if e.slug in done or e.lat is None or e.lon is None:
+        if e.slug in done or e.lat is None or e.lon is None or e.series == 2:
             continue
         out.append(
             {

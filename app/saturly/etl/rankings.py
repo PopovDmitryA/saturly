@@ -24,19 +24,19 @@ from .db import app_db, source_db
 _SQL_BASE = """
     SELECT r.athlete_id,
            count(*)                                                       AS total_runs,
-           count(*) FILTER (WHERE r.event_slug LIKE '%%junior%%')          AS junior_runs,
+           count(*) FILTER (WHERE r.event_slug LIKE '%junior%')          AS junior_runs,
            min(r.run_date)                                                AS first_run_date,
            max(r.run_date)                                                AS last_run_date,
-           min(r.finish_time_sec) FILTER (WHERE r.event_slug NOT LIKE '%%junior%%') AS pb_sec,
+           min(r.finish_time_sec) FILTER (WHERE r.event_slug NOT LIKE '%junior%') AS pb_sec,
            sum(r.finish_time_sec)                                         AS total_time_sec,
            count(*) FILTER (WHERE r.position = 1)                         AS wins,
-           max(nullif(regexp_replace(r.age_grade, '[^0-9.]', '', 'g'), '')::numeric)
-               FILTER (WHERE r.age_grade IS NOT NULL)                     AS best_age_grade,
-           avg(nullif(regexp_replace(r.age_grade, '[^0-9.]', '', 'g'), '')::numeric)
-               FILTER (WHERE r.age_grade IS NOT NULL)                     AS avg_age_grade
+           max(nullif(rtrim(r.age_grade, '%'), '')::numeric)
+               FILTER (WHERE r.age_grade ~ '^[0-9.]+%?$')                 AS best_age_grade,
+           avg(nullif(rtrim(r.age_grade, '%'), '')::numeric)
+               FILTER (WHERE r.age_grade ~ '^[0-9.]+%?$')                 AS avg_age_grade
     FROM runs r
     GROUP BY r.athlete_id
-    HAVING count(*) >= %s
+    HAVING count(*) >= {min_runs}
 """
 
 # Туристические метрики. Считаются по производной таблице «бегун × площадка»
@@ -85,7 +85,7 @@ def warm_profiles(limit: int | None = None, min_runs: int = 1, batch: int = 2000
     with source_db() as sconn:
         with sconn.cursor(name="base") as cur:
             cur.itersize = batch
-            cur.execute(_SQL_BASE, (min_runs,))
+            cur.execute(_SQL_BASE.format(min_runs=int(min_runs)))
             for row in cur:
                 (aid, runs, jruns, first, last, pb, ttime, wins, bag, aag) = row
                 base[aid] = {
