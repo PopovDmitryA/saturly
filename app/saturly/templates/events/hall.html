@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block page_title %}{{ e.name }} — hall of fame — {{ site_name }}{% endblock %}
+{% block description %}The all-time top 100 at {{ e.name }}: fastest times, best age-graded runs and the most loyal regulars.{% endblock %}
+
+{%- if kind not in ('time', 'age_grade', 'attendance') %}{% set kind = 'time' %}{% endif -%}
+{%- if gender not in ('A', 'M', 'W') %}{% set gender = 'A' %}{% endif -%}
+{%- if kind == 'attendance' -%}
+  {% set rows = page.top_attendance %}
+{%- elif kind == 'age_grade' -%}
+  {% set rows = page.top_age_grade.get(gender) or [] %}
+{%- else -%}
+  {% set rows = page.top_times.get(gender) or [] %}
+{%- endif -%}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.25rem">
+
+  <div class="breadcrumbs">
+    <a href="/">Home</a> → <a href="/events">Events</a> → <a href="/events/{{ e.slug }}">{{ e.name }}</a> → Hall of fame
+  </div>
+
+  <div class="card-title">
+    <div>
+      <h1>Hall of fame</h1>
+      <p class="muted" style="margin-top:.3rem">
+        {{ e.iso2 | flag }} <a href="/events/{{ e.slug }}">{{ e.name }}</a>
+        {%- if e.location %} · {{ e.location }}{% endif %} · {{ e.events_held | thousands }} {{ e.events_held | plural('event') }} on record
+      </p>
+    </div>
+    <span class="muted small">top {{ rows | length | thousands }}</span>
+  </div>
+
+  <div class="card">
+    <div class="row" style="gap:1.25rem">
+      <div class="pills">
+        <a class="{{ 'on' if kind == 'time' }}" href="/events/{{ e.slug }}/hall?kind=time&gender={{ gender }}">Fastest times</a>
+        <a class="{{ 'on' if kind == 'age_grade' }}" href="/events/{{ e.slug }}/hall?kind=age_grade&gender={{ gender }}">Best age grade</a>
+        <a class="{{ 'on' if kind == 'attendance' }}" href="/events/{{ e.slug }}/hall?kind=attendance">Most runs</a>
+      </div>
+      {% if kind != 'attendance' %}
+      <div class="pills">
+        <a class="{{ 'on' if gender == 'A' }}" href="/events/{{ e.slug }}/hall?kind={{ kind }}&gender=A">All</a>
+        <a class="{{ 'on' if gender == 'M' }}" href="/events/{{ e.slug }}/hall?kind={{ kind }}&gender=M">Men</a>
+        <a class="{{ 'on' if gender == 'W' }}" href="/events/{{ e.slug }}/hall?kind={{ kind }}&gender=W">Women</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="rank">#</th>
+          <th>Runner</th>
+          {% if kind == 'attendance' %}
+            <th class="num">Runs</th>
+          {% elif kind == 'age_grade' %}
+            <th class="num">Age grade</th>
+            <th class="num">Time</th>
+            <th class="num">Date</th>
+          {% else %}
+            <th class="num">Time</th>
+            <th class="num">Age grade</th>
+            <th class="num">Date</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in rows[:100] %}
+        <tr class="{{ 'me' if user and user.athlete_id == h.athlete_id }}">
+          <td class="rank {{ 'rank-%d' % h.rank if h.rank <= 3 }}">{{ h.rank }}</td>
+          <td><a href="/athletes/{{ h.athlete_id }}">{{ h.athlete_name or 'Athlete ' ~ h.athlete_id }}</a></td>
+          {% if kind == 'attendance' %}
+            <td class="num"><strong>{{ h.value | thousands }}</strong></td>
+          {% elif kind == 'age_grade' %}
+            <td class="num"><strong>{{ h.value | pct(2) }}</strong></td>
+            <td class="num mono">{{ h.secondary | time_fmt }}</td>
+            <td class="num nowrap">{{ h.when | date_fmt('short') }}</td>
+          {% else %}
+            <td class="num mono"><strong>{{ h.value | time_fmt }}</strong></td>
+            <td class="num">{{ h.secondary | pct }}</td>
+            <td class="num nowrap">{{ h.when | date_fmt('short') }}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="empty">
+      <h3>Nothing ranked here yet</h3>
+      <p class="small" style="margin-top:.4rem">
+        This event has no entries in that category. Try another view above.
+      </p>
+      <p style="margin-top:.9rem"><a class="btn sm secondary" href="/events/{{ e.slug }}">Back to the event</a></p>
+    </div>
+  </div>
+  {% endif %}
+
+  <p class="tiny faint">
+    Gender splits come from the age category on each result — runs without one are counted only in “All”.
+  </p>
+
+</div>
+{% endblock %}

@@ -1,0 +1,375 @@
+{% extends "base.html" %}
+{% block page_title %}Your Saturday — {{ site_name }}{% endblock %}
+{% block description %}Your personal dashboard: last run, goals, achievements you are closing in on, and where to run next.{% endblock %}
+
+{# Значение челленджа печатается по-разному: секунды, проценты или просто число. #}
+{% macro fmt(value, kind) -%}
+  {%- if kind == 'time' -%}{{ value | time_fmt }}
+  {%- elif kind == 'percent' -%}{{ value | pct }}
+  {%- else -%}{{ value | thousands }}{%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  {% if error %}
+    <div class="banner error">
+      {% if error == 'bad_id' %}That athlete number did not look right.
+      {% elif error == 'taken' %}That profile is already connected to another account.
+      {% else %}Something went wrong. Please try again.{% endif %}
+    </div>
+  {% endif %}
+
+  {# --- Приветствие --- #}
+  <section class="hero">
+    <div class="spread" style="align-items:flex-start; flex-wrap:wrap">
+      <div style="max-width:44rem">
+        <h1>Hello, {{ user.short_name if user else p.display_name }}</h1>
+        <p class="muted" style="margin-top:.5rem">
+          {% if p.total_runs %}
+            {{ p.total_runs | thousands }} {{ p.total_runs | plural('finish', 'finishes') }} at
+            {{ p.total_events | thousands }} {{ p.total_events | plural('location') }} in
+            {{ p.total_countries }} {{ p.total_countries | plural('country', 'countries') }}.
+            Your last Saturday was {{ p.last_run_date | ago }}.
+          {% else %}
+            Your profile is connected. Once you have a finish on record, this page fills up.
+          {% endif %}
+        </p>
+      </div>
+      <div class="row">
+        <a class="btn secondary" href="/athletes/{{ p.athlete_id }}">Full profile</a>
+        <a class="btn ghost" href="/me/settings">Settings</a>
+      </div>
+    </div>
+  </section>
+
+  {# --- Последняя суббота --- #}
+  {% if last %}
+  <section class="card">
+    <div class="card-title">
+      <h2>Your last Saturday</h2>
+      <span class="muted small">{{ last.run.run_date | date_fmt }} · {{ last.run.run_date | ago }}</span>
+    </div>
+    <div class="spread" style="align-items:flex-start; flex-wrap:wrap; gap:1rem">
+      <div>
+        <div style="font-family:var(--font-display); font-size:1.8rem; font-weight:800; line-height:1.1">
+          {{ last.run.finish_time_sec | time_fmt }}
+        </div>
+        <div class="small muted mono">{{ last.run.finish_time_sec | pace }}/km</div>
+        <div class="small" style="margin-top:.45rem">
+          <a href="/events/{{ last.run.slug }}">{{ last.run.event_name }}</a>
+          {% if last.run.iso2 %}<span class="tiny muted">{{ last.run.iso2 | flag }}</span>{% endif %}
+          {% if last.run.run_number %}<span class="tiny muted">· #{{ last.run.run_number }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="right">
+        {% if last.run.position %}
+          <div class="small">Position <strong>{{ last.run.position | thousands }}</strong></div>
+        {% endif %}
+        {% if last.run.age_grade %}
+          <div class="small muted">Age grade {{ last.run.age_grade | pct }}</div>
+        {% endif %}
+        <div class="tiny muted">Visit {{ last.visit_number }} to this event · finish {{ last.index | thousands }} overall</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:.8rem">
+      {% if last.delta_prev_sec is not none %}
+        <span class="chip {{ 'green' if last.delta_prev_sec < 0 }}">
+          {{ last.delta_prev_sec | delta }} vs your previous visit here
+        </span>
+      {% endif %}
+      {% if last.is_pb %}<span class="chip amber">Personal best</span>{% endif %}
+      {% if last.is_course_pb %}<span class="chip blue">Course best</span>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- Плитки --- #}
+  <section>
+    <div class="tiles">
+      <div class="tile accent">
+        <div class="value">{{ p.total_runs | thousands }}</div>
+        <div class="label">Finishes</div>
+        {% if p.junior_runs %}<div class="sub">{{ p.junior_runs }} of them juniors</div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.total_events | thousands }}</div>
+        <div class="label">Locations</div>
+        {% if p.home_event %}<div class="sub"><a href="/events/{{ p.home_slug }}">{{ p.home_event.name }}</a></div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.total_countries }}</div>
+        <div class="label">Countries</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.pb_sec | time_fmt }}</div>
+        <div class="label">Personal best</div>
+        {% if p.pb_date %}<div class="sub">{{ p.pb_date | date_fmt('short') }}</div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.best_age_grade | pct }}</div>
+        <div class="label">Best age grade</div>
+        {% if p.avg_age_grade %}<div class="sub">{{ p.avg_age_grade | pct }} on average</div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.volunteer_credits | thousands }}</div>
+        <div class="label">Volunteer shifts</div>
+        {% if p.volunteer_roles %}
+          <div class="sub">{{ p.volunteer_roles | length }} different {{ p.volunteer_roles | length | plural('role') }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# --- Что почти закрыто --- #}
+  {% if upcoming %}
+  <section class="card">
+    <div class="card-title">
+      <h2>Closing in</h2>
+      <a class="small" href="/athletes/{{ p.athlete_id }}/challenges">All achievements →</a>
+    </div>
+    <div class="stack" style="gap:.8rem">
+      {% for u in upcoming %}
+        <div>
+          <div class="spread" style="margin-bottom:.3rem">
+            <span class="small">
+              <strong>{{ u.title }}</strong>
+              <span class="tiny muted">{{ tier_titles[u.tier] }} · {{ level_titles[u.level] }}</span>
+            </span>
+            <span class="tiny muted nowrap">{{ fmt(u.left | abs, u.format) }} to go</span>
+          </div>
+          <div class="bar"><i style="width:{{ (u.share * 100) | round(1) }}%"></i></div>
+          <div class="spread tiny muted" style="margin-top:.2rem">
+            <span>{{ fmt(u.value, u.format) }}</span>
+            <span>{{ fmt(u.threshold, u.format) }}</span>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- В этот день --- #}
+  {% if on_this_day %}
+  <section class="card">
+    <div class="card-title">
+      <h2>On this day</h2>
+      <span class="muted tiny">give or take a few days</span>
+    </div>
+    {% set hero = on_this_day[0] %}
+    <div class="spread" style="align-items:flex-start">
+      <div>
+        <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800">
+          {{ hero.run.finish_time_sec | time_fmt }}
+          <span class="muted small mono">{{ hero.run.finish_time_sec | pace }}/km</span>
+        </div>
+        <div class="small">
+          <a href="/events/{{ hero.run.slug }}">{{ hero.run.event_name }}</a>
+          {% if hero.run.position %}<span class="muted">· position {{ hero.run.position }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="right">
+        <div class="small">{{ hero.run.run_date | date_fmt }}</div>
+        <div class="tiny muted">{{ hero.run.run_date | ago }}</div>
+      </div>
+    </div>
+    {% if on_this_day | length > 1 %}
+      <div class="row" style="margin-top:.8rem">
+        {% for v in on_this_day[1:] %}
+          <span class="chip">{{ v.run.run_date | date_fmt('short') }} · {{ v.run.finish_time_sec | time_fmt }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {# --- Календарь суббот --- #}
+  {% if heatmap and heatmap.years %}
+  <section class="card">
+    <div class="card-title">
+      <h2>Your Saturdays</h2>
+      <span class="muted tiny">one square per Saturday</span>
+    </div>
+    <div class="heatmap">
+      {% for year in heatmap.years %}
+        <div class="hrow">
+          <span class="hyear">{{ year }}</span>
+          {% for cell in heatmap.cells[year] %}
+            <span class="hcell {{ 'run' if cell.state == 'run' }}"
+                  title="{{ cell.date }}{% if cell.time %} · {{ cell.time | time_fmt }}{% endif %}"></span>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <p class="tiny muted" style="margin-top:.5rem">Filled squares are Saturdays you finished.</p>
+  </section>
+  {% endif %}
+
+  {# --- Гистограмма времён --- #}
+  {% if histogram and histogram.bins %}
+  {% set hmax = histogram.bins | map(attribute='count') | max %}
+  <section class="card">
+    <div class="card-title">
+      <h2>Your finish times</h2>
+      <span class="muted tiny">{{ histogram.bin_seconds }}s buckets</span>
+    </div>
+    <div class="histogram">
+      {% for b in histogram.bins %}
+        <div class="hbar {{ 'best' if b.is_best }}"
+             style="height:{{ (b.count / hmax * 100) | round(1) if hmax else 0 }}%"
+             title="{{ b.start | time_fmt }}–{{ (b.start + histogram.bin_seconds) | time_fmt }} · {{ b.count }} {{ b.count | plural('finish', 'finishes') }}"></div>
+      {% endfor %}
+    </div>
+    <div class="row small muted" style="margin-top:.6rem">
+      <span>Best <strong class="mono">{{ histogram.best | time_fmt }}</strong></span>
+      <span>Median <strong class="mono">{{ histogram.median | time_fmt }}</strong></span>
+      <span>Average <strong class="mono">{{ histogram.average | time_fmt }}</strong></span>
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- Цели на год --- #}
+  <section class="card">
+    <div class="card-title">
+      <h2>Goals for {{ year }}</h2>
+      <span class="muted tiny">only you can see these</span>
+    </div>
+
+    {% if goals %}
+      <div class="stack" style="gap:.9rem">
+        {% for g in goals %}
+          <div>
+            <div class="spread" style="margin-bottom:.3rem">
+              <span class="small"><strong>{{ g.title }}</strong></span>
+              <span class="tiny muted nowrap">
+                {% if g.kind == 'sub_time' %}
+                  {{ g.current | time_fmt }} / {{ g.target | time_fmt }}
+                {% else %}
+                  {{ g.current | thousands }} / {{ g.target | thousands }} {{ g.unit }}
+                {% endif %}
+              </span>
+            </div>
+            <div class="bar"><i style="width:{{ (g.share * 100) | round(1) }}%"></i></div>
+            <div class="spread" style="margin-top:.35rem">
+              {% if g.on_track is not none %}
+                <span class="tiny {{ 'verified' if g.on_track else 'muted' }}">
+                  {{ 'On track' if g.on_track else 'Needs a push' }}
+                </span>
+              {% else %}
+                <span class="tiny muted">No pace yet</span>
+              {% endif %}
+              <form method="post" action="/me/goals/{{ g.kind }}/delete">
+                <button class="btn ghost sm" type="submit">Remove</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="small muted">No goals set yet. Pick one and the bar will follow you all year.</p>
+    {% endif %}
+
+    <form method="post" action="/me/goals" class="row" style="margin-top:1rem; align-items:flex-end">
+      <label class="field" style="flex:1; min-width:12rem">
+        <span>Goal</span>
+        <select class="input" name="kind">
+          {% for kind, preset in presets.items() %}
+            <option value="{{ kind }}">{{ preset.title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field" style="width:8rem">
+        <span>Target</span>
+        <input class="input" type="number" name="target" min="1" step="1" value="10" required>
+      </label>
+      <button class="btn" type="submit">Set goal</button>
+    </form>
+    <p class="tiny muted" style="margin-top:.5rem">
+      For a time barrier, enter the target in seconds — 1500 is 25:00.
+    </p>
+  </section>
+
+  {# --- Куда съездить --- #}
+  {% if nendy or horizons %}
+  <section class="card">
+    <div class="card-title">
+      <h2>Where next</h2>
+      <span class="muted tiny">measured from your home event</span>
+    </div>
+    <div class="grid grid-2">
+      {% if nendy %}
+      <div>
+        <h3>Nearest you haven't run</h3>
+        <div class="table-wrap" style="border:none">
+          <table>
+            <tbody>
+              {% for n in nendy %}
+                <tr>
+                  <td>
+                    <a href="/events/{{ n.slug }}">{{ n.name }}</a>
+                    <div class="tiny muted">{{ n.iso2 | flag }} {{ n.country or '' }}</div>
+                  </td>
+                  <td class="num nowrap">{{ n.km }} km</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+      {% if horizons %}
+      <div>
+        <h3>The far horizon</h3>
+        <div class="table-wrap" style="border:none">
+          <table>
+            <tbody>
+              {% for h in horizons %}
+                <tr>
+                  <td>
+                    <a href="/events/{{ h.slug }}">{{ h.name }}</a>
+                    <div class="tiny muted">{{ h.country or '' }}</div>
+                  </td>
+                  <td class="num nowrap">{{ h.km | int | thousands }} km</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- Покрытие по странам --- #}
+  {% if coverage %}
+  <section class="card">
+    <div class="card-title">
+      <h2>Country coverage</h2>
+      <span class="muted tiny">locations finished</span>
+    </div>
+    <div class="stack" style="gap:.55rem">
+      {% for c in coverage %}
+        <div>
+          <div class="spread" style="margin-bottom:.25rem">
+            <span class="small">{{ c.iso2 | flag }} {{ c.name }}</span>
+            <span class="tiny muted nowrap">{{ c.done | thousands }} / {{ c.total | thousands }} · {{ c.share | pct }}</span>
+          </div>
+          <div class="bar"><i style="width:{{ c.share }}%"></i></div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <div class="row">
+      <a class="btn secondary" href="/athletes/{{ p.athlete_id }}">Full profile</a>
+      <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/runs">All runs</a>
+      <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/challenges">Achievements</a>
+      <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/map">Your map</a>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

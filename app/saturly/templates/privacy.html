@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block page_title %}Privacy — {{ site_name }}{% endblock %}
+{% block description %}What saturly shows, what it stores, and how to hide a profile from the site.{% endblock %}
+{% block og_title %}Privacy{% endblock %}
+
+{% block content %}
+<div class="wrap-narrow stack" style="gap:1.25rem">
+
+  <section class="hero">
+    <h1>Privacy</h1>
+    <p class="muted" style="margin-top:.6rem; font-size:1.05rem">
+      Short version: we show results that are already published, and any profile can be hidden
+      on request — no questions, no waiting.
+    </p>
+  </section>
+
+  {% if request.query_params.get('done') == '1' %}
+    <div class="banner ok">
+      Done, the profile is now hidden. It no longer appears in rankings, halls of fame or search.
+    </div>
+  {% endif %}
+
+  <section class="card pad-lg stack" style="gap:.9rem">
+    <h2>What is shown</h2>
+    <p class="small">
+      Finish results — name, athlete number, time, position, age grade — are published by event
+      organisers on their own results pages, for everyone to read. saturly shows the same
+      results, organised so you can follow one runner or one location through the years instead
+      of clicking through a page at a time.
+    </p>
+    <p class="small">
+      Deeper personal statistics — the Saturday calendar, finish-time distribution, achievement
+      progress, rankings — are shown only to the person who has connected that athlete number
+      to their own account. A visitor who looks up someone else's number sees the summary and
+      nothing more.
+    </p>
+  </section>
+
+  <section class="card pad-lg stack" style="gap:.9rem">
+    <h2>Hide a profile</h2>
+    <p class="small muted">
+      If you would rather not appear here at all, fill this in. The profile is removed from
+      rankings, halls of fame and search straight away — the request is not queued for review.
+      Leave an email address only if you would like a confirmation.
+    </p>
+    <form method="post" action="/privacy/opt-out" class="stack" style="gap:.7rem">
+      <label class="field">
+        <span>Athlete number</span>
+        <input class="input mono" type="text" name="athlete_id" placeholder="A1234567"
+               autocomplete="off" inputmode="numeric" required>
+      </label>
+      <label class="field">
+        <span>Email address (optional)</span>
+        <input class="input" type="email" name="email" placeholder="you@example.com" autocomplete="email">
+      </label>
+      <div class="row">
+        <button class="btn" type="submit">Hide this profile</button>
+      </div>
+    </form>
+    <p class="tiny muted">
+      Changed your mind later? Get in touch and we will put it back.
+    </p>
+  </section>
+
+  <section class="card pad-lg stack" style="gap:.9rem">
+    <h2>What we store about signed-in users</h2>
+    <p class="small">
+      If you sign in, we keep your email address, the display name and avatar your sign-in
+      provider gives us, the athlete number you connected, your chosen home event, the goals
+      you set for the year, and a session record for each device you are signed in on. That is
+      the whole list.
+    </p>
+    <p class="small">
+      Sign-in links are stored hashed and expire in twenty minutes. We do not run advertising
+      trackers, we do not sell anything to anyone, and we do not share your account details
+      with third parties. You can disconnect your athlete profile at any time in
+      <a href="/me/settings">settings</a>, and asking us to delete the account removes the lot.
+    </p>
+    <p class="small muted">
+      saturly is an independent project and is not affiliated with any event organiser.
+      More about that on the <a href="/about">about page</a>.
+    </p>
+  </section>
+
+</div>
+{% endblock %}

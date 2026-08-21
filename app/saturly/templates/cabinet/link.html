@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block page_title %}Connect your profile — {{ site_name }}{% endblock %}
+{% block description %}Connect your athlete number to see your own dashboard: goals, records, achievements and where to run next.{% endblock %}
+
+{% block content %}
+<div class="wrap-narrow stack" style="gap:1.25rem">
+
+  <section class="hero">
+    <h1>Connect your profile</h1>
+    <p class="muted" style="margin-top:.6rem">
+      Enter your athlete number and we will show you your own dashboard —
+      every finish, every record, the achievements you are closest to.
+    </p>
+  </section>
+
+  {% if error %}
+    <div class="banner error">
+      {% if error == 'bad_id' %}
+        That does not look like an athlete number. It is a number like <strong>A1234567</strong>.
+      {% elif error == 'taken' %}
+        That profile is already connected to another account. If it is yours, get in touch and we will sort it out.
+      {% else %}
+        Something went wrong. Please try again.
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <section class="card">
+    <div class="card-title"><h2>Your athlete number</h2></div>
+    <p class="small muted" style="margin-top:-.5rem; margin-bottom:.9rem">
+      It is printed on your barcode and appears in every result email — the format is
+      <strong>A1234567</strong>. Type it with or without the letter A, whichever is easier.
+    </p>
+
+    <form method="post" action="/link" class="row" style="align-items:flex-end" id="link-form">
+      <label class="field" style="flex:1; min-width:12rem">
+        <span>Athlete number</span>
+        <input class="input mono" type="text" name="athlete_id" id="athlete-id"
+               placeholder="A1234567" autocomplete="off" inputmode="numeric" required>
+      </label>
+      <button class="btn" type="submit" id="link-submit">Connect</button>
+    </form>
+
+    {# Живое превью: человек должен увидеть, что это действительно его профиль. #}
+    <div id="preview" style="margin-top:1rem" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title"><h3>What connecting gives you</h3></div>
+    <ul class="small muted" style="padding-left:1.1rem">
+      <li>A dashboard with your last Saturday, your records and your streak</li>
+      <li>Goals for the year with progress bars that update themselves</li>
+      <li>Achievements ranked by how close you are to the next level</li>
+      <li>The nearest events you have never run</li>
+    </ul>
+    <p class="tiny muted" style="margin-top:.7rem">
+      You can disconnect at any time in <a href="/me/settings">settings</a>.
+      Read how we handle profiles on the <a href="/privacy">privacy page</a>.
+    </p>
+  </section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Превью профиля перед привязкой: тянем сводку по номеру и показываем её,
+// чтобы никто не привязал чужую историю по опечатке.
+(function () {
+  var input = document.getElementById('athlete-id');
+  var box = document.getElementById('preview');
+  if (!input || !box) return;
+
+  var timer = null;
+  var lastId = null;
+
+  function clear() {
+    lastId = null;
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+
+  function message(cls, text) {
+    box.hidden = false;
+    box.innerHTML = '';
+    var el = document.createElement('div');
+    el.className = 'banner ' + cls;
+    el.textContent = text;
+    box.appendChild(el);
+  }
+
+  function timeFmt(sec) {
+    if (sec === null || sec === undefined) return '—';
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function dateFmt(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso + 'T00:00:00');
+    if (isNaN(d)) return iso;
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function row(label, value) {
+    var wrap = document.createElement('div');
+    wrap.className = 'spread';
+    wrap.style.padding = '.25rem 0';
+    var a = document.createElement('span');
+    a.className = 'small muted';
+    a.textContent = label;
+    var b = document.createElement('span');
+    b.className = 'small';
+    b.textContent = value;
+    wrap.appendChild(a);
+    wrap.appendChild(b);
+    return wrap;
+  }
+
+  function render(data) {
+    box.hidden = false;
+    box.innerHTML = '';
+
+    var card = document.createElement('div');
+    card.className = 'card';
+
+    var head = document.createElement('div');
+    head.className = 'card-title';
+    var h = document.createElement('h3');
+    h.textContent = data.name || ('Athlete ' + data.athlete_id);
+    var tag = document.createElement('span');
+    tag.className = 'chip';
+    tag.textContent = 'A' + data.athlete_id;
+    head.appendChild(h);
+    head.appendChild(tag);
+    card.appendChild(head);
+
+    card.appendChild(row('Finishes', String(data.runs || 0)));
+    card.appendChild(row('Locations', String(data.events || 0)));
+    if (data.home_name) card.appendChild(row('Home event', data.home_name));
+    if (data.first_run) card.appendChild(row('First finish', dateFmt(data.first_run)));
+    if (data.last_run) card.appendChild(row('Last finish', dateFmt(data.last_run)));
+    if (data.pb_sec) card.appendChild(row('Personal best', timeFmt(data.pb_sec)));
+
+    var ask = document.createElement('p');
+    ask.className = 'small muted';
+    ask.style.marginTop = '.7rem';
+    ask.textContent = 'Is this you?';
+    card.appendChild(ask);
+
+    var actions = document.createElement('div');
+    actions.className = 'row';
+    actions.style.marginTop = '.5rem';
+
+    var confirm = document.createElement('button');
+    confirm.className = 'btn';
+    confirm.type = 'button';
+    confirm.textContent = 'Yes, this is me';
+    confirm.addEventListener('click', function () {
+      document.getElementById('link-form').submit();
+    });
+
+    var deny = document.createElement('button');
+    deny.className = 'btn ghost';
+    deny.type = 'button';
+    deny.textContent = 'No, try another number';
+    deny.addEventListener('click', function () {
+      clear();
+      input.value = '';
+      input.focus();
+    });
+
+    actions.appendChild(confirm);
+    actions.appendChild(deny);
+    card.appendChild(actions);
+
+    box.appendChild(card);
+  }
+
+  function lookup() {
+    var digits = (input.value || '').replace(/\D/g, '');
+    if (digits.length < 4) {
+      clear();
+      return;
+    }
+    if (digits === lastId) return;
+    lastId = digits;
+    message('', 'Looking up A' + digits + '…');
+
+    fetch('/api/athlete-preview/' + digits, { headers: { 'Accept': 'application/json' } })
+      .then(function (resp) {
+        if (resp.status === 404) throw new Error('No athlete with that number.');
+        if (!resp.ok) throw new Error('Could not check that number right now.');
+        return resp.json();
+      })
+      .then(function (data) {
+        if (String(data.athlete_id) !== lastId) return;
+        render(data);
+      })
+      .catch(function (err) {
+        message('warn', err.message || 'Could not check that number right now.');
+      });
+  }
+
+  input.addEventListener('input', function () {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(lookup, 350);
+  });
+})();
+</script>
+{% endblock %}

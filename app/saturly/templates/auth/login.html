@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block page_title %}Sign in — {{ site_name }}{% endblock %}
+{% block description %}Sign in to saturly to connect your athlete profile and see your own statistics.{% endblock %}
+
+{% block content %}
+<div class="wrap-narrow stack" style="gap:1rem; max-width:34rem">
+
+  <section class="card pad-lg">
+    <div class="card-title"><h1>Sign in</h1></div>
+    <p class="muted small" style="margin-top:-.5rem">
+      No password to remember. Sign in and connect your athlete number to unlock your dashboard.
+    </p>
+
+    {% if error %}
+      <div class="banner error" style="margin-top:1rem">{{ error }}</div>
+    {% endif %}
+
+    {% if sent %}
+      <div class="banner ok" style="margin-top:1rem">
+        <strong>Check your email.</strong>
+        {% if email %}We sent a sign-in link to {{ email }}.{% else %}We sent you a sign-in link.{% endif %}
+        It works once and expires in 20 minutes.
+      </div>
+
+      {% if dev_link %}
+        {# Режим разработки: почта не настроена, ссылку показываем прямо здесь. #}
+        <div class="banner warn" style="margin-top:.7rem">
+          <strong>Development mode.</strong> Email delivery is not configured, so here is the link:
+          <div style="margin-top:.4rem; word-break:break-all">
+            <a href="{{ dev_link }}">{{ dev_link }}</a>
+          </div>
+        </div>
+      {% endif %}
+
+      <p class="tiny muted" style="margin-top:.9rem">
+        Nothing arrived? Check the spam folder, or
+        <a href="/login?next={{ next }}">try another address</a>.
+      </p>
+    {% else %}
+
+      {% if google_enabled %}
+        <div class="row" style="margin-top:1rem">
+          <a class="btn secondary" href="/login/google?next={{ next }}">Continue with Google</a>
+        </div>
+        <p class="tiny faint center" style="margin:1rem 0 .6rem">or</p>
+      {% endif %}
+
+      <form method="post" action="/login/email" class="stack" style="gap:.7rem; margin-top:{{ '0' if google_enabled else '1rem' }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <label class="field">
+          <span>Email address</span>
+          <input class="input" type="email" name="email" placeholder="you@example.com"
+                 autocomplete="email" required autofocus>
+        </label>
+        <div class="row">
+          <button class="btn" type="submit">Email me a sign-in link</button>
+        </div>
+      </form>
+
+      <p class="tiny muted" style="margin-top:1rem">
+        We use your address to send the link and to recognise you next time — nothing else.
+        See the <a href="/privacy">privacy page</a>.
+      </p>
+    {% endif %}
+  </section>
+
+  <p class="tiny faint center">
+    You do not need an account to browse
+    <a href="/events">events</a>, <a href="/rankings">rankings</a> or the <a href="/map">map</a>.
+  </p>
+
+</div>
+{% endblock %}
