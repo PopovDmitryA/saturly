@@ -75,120 +75,127 @@ _SQL_VOLUNTEER = """
 _SQL_NAMES = "SELECT athlete_id, name, age_category FROM athletes WHERE status = 'ok'"
 
 
-def warm_profiles(limit: int | None = None, min_runs: int = 1, batch: int = 20000) -> None:
-    """Перелить агрегаты бегунов из источника в нашу базу."""
-    from ..domain.common import gender_from_age_category
+def warm_profiles(limit: int | None = None, min_runs: int = 1, batch: int = 50000) -> None:
+    """Перелить агрегаты бегунов из источника в нашу базу.
 
-    print(f"агрегаты бегунов: минимум {min_runs} финишей")
-    base: dict[int, dict] = {}
+    Потоковый режим: каждый запрос источника COPY-ится в свою staging-таблицу
+    нашей базы курсором, наружу за раз едет только batch строк. Тяжёлый мёрж
+    четырёх наборов по athlete_id делает уже наша база — там есть диск.
+    Так прогон масштабируется на все 8,4 млн профилей без роста памяти клиента.
 
-    with source_db() as sconn:
-        with sconn.cursor(name="base") as cur:
-            cur.itersize = batch
-            cur.execute(_SQL_BASE.format(min_runs=int(min_runs)))
-            for row in cur:
-                (aid, runs, jruns, first, last, pb, ttime, wins, bag, aag) = row
-                base[aid] = {
-                    "total_runs": runs,
-                    "junior_runs": jruns,
-                    "first_run_date": first,
-                    "last_run_date": last,
-                    "pb_sec": pb,
-                    "total_time_sec": ttime,
-                    "wins": wins,
-                    "best_age_grade": float(bag) if bag is not None else None,
-                    "avg_age_grade": round(float(aag), 2) if aag is not None else None,
-                }
-                if limit and len(base) >= limit:
+    limit — только для быстрой отладки (берёт первые N бегунов из базового
+    запроса); для полного прогона не задавать.
+    """
+    print(f"агрегаты бегунов: минимум {min_runs} финишей (потоковый режим)")
+
+    with app_db() as appconn, appconn.cursor() as acur:
+        acur.execute(
+            """
+            CREATE UNLOGGED TABLE IF NOT EXISTS stg_base (
+                athlete_id bigint PRIMARY KEY, total_runs int, junior_runs int,
+                first_run_date date, last_run_date date, pb_sec int,
+                total_time_sec bigint, wins int, best_age_grade numeric, avg_age_grade numeric
+            );
+            CREATE UNLOGGED TABLE IF NOT EXISTS stg_tour (
+                athlete_id bigint PRIMARY KEY, total_events int, total_countries int,
+                p_index int, home_slug text, home_runs int
+            );
+            CREATE UNLOGGED TABLE IF NOT EXISTS stg_vol (
+                athlete_id bigint PRIMARY KEY, credits int, roles int, v_index int
+            );
+            CREATE UNLOGGED TABLE IF NOT EXISTS stg_names (
+                athlete_id bigint PRIMARY KEY, name text, age_category text, gender char(1)
+            );
+            TRUNCATE stg_base, stg_tour, stg_vol, stg_names;
+            """
+        )
+        appconn.commit()
+
+        base_sql = _SQL_BASE.format(min_runs=int(min_runs))
+        if limit:
+            base_sql += f"\n    LIMIT {int(limit)}"
+
+        n = _stream_copy(
+            appconn, acur, base_sql,
+            "COPY stg_base FROM STDIN",
+            batch=batch,
+        )
+        print(f"  база: {n} бегунов")
+
+        _stream_copy(appconn, acur, _SQL_TOURING, "COPY stg_tour FROM STDIN", batch=batch)
+        print("  туризм готов")
+
+        # v-index считаем на лету из массива счётчиков ролей.
+        def vol_transform(row):
+            aid, credits, roles, counts = row
+            v = 0
+            for i, c in enumerate(sorted(counts or [], reverse=True), start=1):
+                if c >= i:
+                    v = i
+                else:
                     break
-        print(f"  база: {len(base)} бегунов")
+            return (aid, credits or 0, roles or 0, v)
 
-        with sconn.cursor(name="touring") as cur:
-            cur.itersize = batch
-            cur.execute(_SQL_TOURING)
-            touched = 0
-            for aid, events, countries, p_index, home, home_runs in cur:
-                rec = base.get(aid)
-                if rec is None:
-                    continue
-                rec.update(
-                    total_events=events,
-                    total_countries=countries or 0,
-                    p_index=p_index or 0,
-                    home_slug=home,
-                    home_runs=home_runs,
-                )
-                touched += 1
-        print(f"  туризм: {touched} бегунов")
+        _stream_copy(appconn, acur, _SQL_VOLUNTEER, "COPY stg_vol FROM STDIN", batch=batch, transform=vol_transform)
+        print("  волонтёрство готово")
 
-        with sconn.cursor(name="vol") as cur:
-            cur.itersize = batch
-            cur.execute(_SQL_VOLUNTEER)
-            for aid, credits, roles, counts in cur:
-                rec = base.get(aid)
-                if rec is None:
-                    continue
-                v_index = 0
-                for i, c in enumerate(sorted(counts or [], reverse=True), start=1):
-                    if c >= i:
-                        v_index = i
-                    else:
-                        break
-                rec.update(volunteer_credits=credits or 0, volunteer_roles=roles or 0, v_index=v_index)
+        from ..domain.common import gender_from_age_category
 
-        with sconn.cursor(name="names") as cur:
-            cur.itersize = batch
-            cur.execute(_SQL_NAMES)
-            for aid, name, cat in cur:
-                rec = base.get(aid)
-                if rec is None:
-                    continue
-                rec["name"] = (name or "").strip() or None
-                rec["age_category"] = (cat or "").strip() or None
-                rec["gender"] = gender_from_age_category(cat)
+        def name_transform(row):
+            aid, name, cat = row
+            cat = (cat or "").strip() or None
+            return (aid, (name or "").strip() or None, cat, gender_from_age_category(cat))
 
-    print(f"  запись {len(base)} строк")
-    with app_db() as conn, conn.cursor() as cur:
-        cur.execute("TRUNCATE athlete_profiles")
-        with cur.copy(
-            """COPY athlete_profiles (
-                   athlete_id, name, age_category, gender, total_runs, junior_runs, total_events,
-                   total_countries, first_run_date, last_run_date, pb_sec, best_age_grade, avg_age_grade,
-                   volunteer_credits, volunteer_roles, p_index, v_index, home_slug, home_runs, wins,
-                   total_time_sec, tourist_quotient
-               ) FROM STDIN"""
-        ) as copy:
-            for aid, rec in base.items():
-                events = rec.get("total_events", 0) or 0
-                runs = rec.get("total_runs", 0) or 0
-                copy.write_row(
-                    (
-                        aid,
-                        rec.get("name"),
-                        rec.get("age_category"),
-                        rec.get("gender"),
-                        runs,
-                        rec.get("junior_runs", 0),
-                        events,
-                        rec.get("total_countries", 0),
-                        rec.get("first_run_date"),
-                        rec.get("last_run_date"),
-                        rec.get("pb_sec"),
-                        rec.get("best_age_grade"),
-                        rec.get("avg_age_grade"),
-                        rec.get("volunteer_credits", 0),
-                        rec.get("volunteer_roles", 0),
-                        rec.get("p_index", 0),
-                        rec.get("v_index", 0),
-                        rec.get("home_slug"),
-                        rec.get("home_runs"),
-                        rec.get("wins", 0),
-                        rec.get("total_time_sec", 0),
-                        round(events / runs, 4) if runs else None,
-                    )
-                )
-        conn.commit()
-    print(f"агрегаты записаны: {len(base)}")
+        _stream_copy(appconn, acur, _SQL_NAMES, "COPY stg_names FROM STDIN", batch=batch, transform=name_transform)
+        print("  имена готовы")
+
+        # Мёрж в нашей базе: base — ведущая таблица, остальные подтягиваем слева.
+        acur.execute("TRUNCATE athlete_profiles")
+        acur.execute(
+            """
+            INSERT INTO athlete_profiles (
+                athlete_id, name, age_category, gender, total_runs, junior_runs, total_events,
+                total_countries, first_run_date, last_run_date, pb_sec, best_age_grade, avg_age_grade,
+                volunteer_credits, volunteer_roles, p_index, v_index, home_slug, home_runs, wins,
+                total_time_sec, tourist_quotient
+            )
+            SELECT b.athlete_id, n.name, n.age_category, n.gender,
+                   b.total_runs, b.junior_runs, coalesce(t.total_events, 0),
+                   coalesce(t.total_countries, 0), b.first_run_date, b.last_run_date,
+                   b.pb_sec, b.best_age_grade, round(b.avg_age_grade, 2),
+                   coalesce(v.credits, 0), coalesce(v.roles, 0), coalesce(t.p_index, 0),
+                   coalesce(v.v_index, 0), t.home_slug, t.home_runs, b.wins,
+                   b.total_time_sec,
+                   CASE WHEN b.total_runs > 0
+                        THEN round(coalesce(t.total_events, 0)::numeric / b.total_runs, 4)
+                        ELSE NULL END
+            FROM stg_base b
+            LEFT JOIN stg_tour t ON t.athlete_id = b.athlete_id
+            LEFT JOIN stg_vol v ON v.athlete_id = b.athlete_id
+            LEFT JOIN stg_names n ON n.athlete_id = b.athlete_id
+            """
+        )
+        written = acur.rowcount
+        acur.execute("DROP TABLE stg_base, stg_tour, stg_vol, stg_names")
+        appconn.commit()
+    print(f"агрегаты записаны: {written}")
+
+
+def _stream_copy(appconn, acur, source_sql: str, copy_sql: str, *, batch: int, transform=None) -> int:
+    """Прочитать запрос источника серверным курсором и COPY его в нашу базу.
+
+    Память — O(batch): строки не накапливаются, а сразу уходят в COPY.
+    """
+    total = 0
+    with source_db() as sconn, sconn.cursor(name="stream") as scur:
+        scur.itersize = batch
+        scur.execute(source_sql)
+        with acur.copy(copy_sql) as copy:
+            for row in scur:
+                copy.write_row(transform(row) if transform else row)
+                total += 1
+    appconn.commit()
+    return total
 
 
 # --- Шаг 2: сами рейтинги ---------------------------------------------------

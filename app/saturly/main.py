@@ -22,7 +22,7 @@ from .db import dispose_engines
 from .domain.common import format_pace, format_time
 from .services.catalog import catalog
 from .web import templates as tpl
-from .web.routes import api, athletes, auth, cabinet, challenges, events, home, maps, rankings
+from .web.routes import api, athletes, auth, cabinet, challenges, events, home, maps, rankings, share
 
 
 @asynccontextmanager
@@ -62,6 +62,7 @@ app.include_router(maps.router)
 app.include_router(cabinet.router)
 app.include_router(auth.router)
 app.include_router(api.router)
+app.include_router(share.router)
 
 
 @app.exception_handler(404)
