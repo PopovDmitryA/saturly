@@ -206,6 +206,43 @@
   </section>
   {% endif %}
 
+  {# --- Лучшее время каждого года: ежегодно обновляемая цель даже для тех,
+        кто уже никогда не побьёт PB десятилетней давности --- #}
+  {% if p.season_bests and p.season_bests | length > 1 %}
+  <section class="card">
+    <div class="card-title">
+      <h3>Season bests</h3>
+      <span class="muted tiny">fastest run of each year</span>
+    </div>
+    {% set sb_years = p.season_bests.keys() | list %}
+    {% set sb_min = p.season_bests.values() | map(attribute='time') | min %}
+    {% set sb_max = p.season_bests.values() | map(attribute='time') | max %}
+    <div class="table-wrap" style="border:none">
+      <table>
+        <tbody>
+          {% set prev = namespace(t=none) %}
+          {% for year, sb in p.season_bests.items() %}
+          <tr {% if sb.time == sb_min %}class="me"{% endif %}>
+            <td class="num" style="width:4rem">{{ year }}</td>
+            <td class="num mono nowrap" style="width:6rem"><strong>{{ sb.time | time_fmt }}</strong></td>
+            <td style="min-width:8rem">
+              {% set span = (sb_max - sb_min) if sb_max > sb_min else 1 %}
+              <div class="bar"><i style="width:{{ (100 - (sb.time - sb_min) / span * 75) | round(1) }}%"></i></div>
+            </td>
+            <td class="num mono small {{ 'verified' if prev.t is not none and sb.time < prev.t }}">
+              {% if prev.t is not none %}{{ (sb.time - prev.t) | delta }}{% endif %}
+            </td>
+            <td class="small"><a href="/events/{{ sb.slug }}">{{ sb.name }}</a></td>
+            <td class="tiny muted nowrap">{{ sb.date | date_fmt('short') }}</td>
+          </tr>
+          {% set prev.t = sb.time %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
   {# --- Лучшие достижения: сортируем по весу тира и уровня --- #}
   {% set level_weight = {'bronze': 1, 'silver': 2, 'gold': 3} %}
   {% set tier_weight = {'solo': 0, 'easy': 0, 'medium': 3, 'hard': 6} %}

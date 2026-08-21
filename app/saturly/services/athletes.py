@@ -271,7 +271,7 @@ def _fill_basics(p: AthleteProfile) -> None:
             continue
         cur = season.get(y)
         if cur is None or r.finish_time_sec < cur["time"]:
-            season[y] = {"time": r.finish_time_sec, "date": r.run_date, "slug": r.slug, "age_grade": r.age_grade}
+            season[y] = {"time": r.finish_time_sec, "date": r.run_date, "slug": r.slug, "name": r.event_name, "age_grade": r.age_grade}
     p.per_year = dict(sorted(per_year.items()))
     p.season_bests = dict(sorted(season.items()))
 
