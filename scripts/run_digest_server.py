@@ -15,7 +15,11 @@ r=subprocess.run(['docker','exec','-i','-e','PYTHONPATH=/app','srs_home-api-1','
 if r.returncode:
  print('Report failed (credentials withheld):',r.stderr.splitlines()[-1].split(':')[0] if r.stderr else 'unknown')
  raise SystemExit(1)
-subprocess.run(['docker','cp','srs_home-api-1:/tmp/saturly-digest-sent.json',str(state)],check=True)
-state.chmod(0o600)
+# docker cp из контейнера падает на read-only маунтах (app/.env) — читаем файл через cat.
+# Новых подписчиков не было — дайджест не пишет файл, сохранять нечего.
+out=subprocess.run(['docker','exec','srs_home-api-1','sh','-c','[ -f /tmp/saturly-digest-sent.json ] && cat /tmp/saturly-digest-sent.json'],text=True,capture_output=True)
+if out.returncode==0 and out.stdout:
+ state.write_text(out.stdout)
+ state.chmod(0o600)
 subprocess.run(['docker','exec','srs_home-api-1','rm','-f','/tmp/saturly-digest-sent.json'],check=True)
 print('D1 read and VPN Telegram delivery succeeded; state saved')
