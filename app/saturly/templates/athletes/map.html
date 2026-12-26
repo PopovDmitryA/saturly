@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block page_title %}{{ p.display_name }} — map — {{ site_name }}{% endblock %}
+{% block og_title %}{{ p.display_name }} — map{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.25rem">
+
+  <div>
+    <div class="breadcrumbs">
+      <a href="/athletes/{{ p.athlete_id }}">{{ p.display_name }}</a> · Map
+    </div>
+    <div class="card-title">
+      <h1>Map</h1>
+      <span class="muted small">
+        {{ p.total_events | thousands }} {{ p.total_events | plural('location') }}
+        in {{ p.total_countries }} {{ p.total_countries | plural('country', 'countries') }}
+      </span>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="pills">
+      <button type="button" class="on" id="toggle-visited" aria-pressed="true">Visited</button>
+      <button type="button" class="on" id="toggle-not-visited" aria-pressed="true">Not visited</button>
+    </div>
+    <span class="muted tiny" id="map-status">Loading points…</span>
+  </div>
+
+  <div class="grid" style="grid-template-columns:minmax(0, 2fr) minmax(260px, 1fr)">
+    <div id="map"></div>
+
+    <div class="stack">
+      {% if coverage %}
+      <section class="card">
+        <div class="card-title"><h3>Country coverage</h3></div>
+        <div class="stack" style="gap:.55rem">
+          {% for c in coverage[:10] %}
+            <div>
+              <div class="spread" style="margin-bottom:.25rem">
+                <span class="small">{{ c.iso2 | flag }} {{ c.name }}</span>
+                <span class="tiny muted nowrap">{{ c.done }} / {{ c.total | thousands }}</span>
+              </div>
+              <div class="bar"><i style="width:{{ c.share }}%"></i></div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if nendy %}
+      <section class="card">
+        <div class="card-title">
+          <h3>Nearest not done yet</h3>
+          <span class="muted tiny">from the home event</span>
+        </div>
+        <div class="stack" style="gap:.4rem">
+          {% for n in nendy %}
+            <div class="spread">
+              <a class="small" href="/events/{{ n.slug }}">{{ n.iso2 | flag }} {{ n.name }}</a>
+              <span class="tiny muted nowrap">{{ n.km }} km</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if horizons %}
+      <section class="card">
+        <div class="card-title">
+          <h3>Far horizons</h3>
+          <span class="muted tiny">the bold ones</span>
+        </div>
+        <div class="stack" style="gap:.4rem">
+          {% for h in horizons %}
+            <div class="spread">
+              <a class="small" href="/events/{{ h.slug }}">{{ h.name }}</a>
+              <span class="tiny muted nowrap">{{ h.km | thousands }} km</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row">
+    <a class="btn secondary" href="/athletes/{{ p.athlete_id }}">Back to profile</a>
+    <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/runs">All runs</a>
+    <a class="btn secondary" href="/map">World map</a>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  /* Личная карта: два слоя — посещённое и остальное, переключаются пилюлями. */
+  (function () {
+    'use strict';
+
+    var map = L.map('map', { worldCopyJump: true }).setView([30, 0], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    var visited = L.layerGroup().addTo(map);
+    var notVisited = L.layerGroup().addTo(map);
+    var status = document.getElementById('map-status');
+    var escapeHtml = (window.saturly && window.saturly.escapeHtml) || function (s) { return String(s); };
+
+    function marker(feature) {
+      var props = feature.properties;
+      var coords = feature.geometry.coordinates;
+      var isVisited = !!props.visited;
+      var size = isVisited ? 10 : 6;
+      var icon = L.divIcon({
+        className: '',
+        html: '<span class="pin ' + (isVisited ? 'visited' : 'not-visited') +
+              '" style="display:block;width:' + size + 'px;height:' + size + 'px"></span>',
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2]
+      });
+      var popup = '<strong>' + escapeHtml(props.name) + '</strong>' +
+        (isVisited
+          ? '<div class="tiny muted">' + props.runs + (props.runs === 1 ? ' finish' : ' finishes') + '</div>'
+          : '<div class="tiny muted">Not run yet</div>') +
+        '<div><a href="/events/' + encodeURIComponent(props.slug) + '">Open the event →</a></div>';
+      return L.marker([coords[1], coords[0]], { icon: icon }).bindPopup(popup);
+    }
+
+    fetch('/api/athletes/{{ p.athlete_id }}/visited.geojson')
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var bounds = [];
+        (data.features || []).forEach(function (f) {
+          if (!f.geometry) return;
+          var m = marker(f);
+          if (f.properties.visited) {
+            m.addTo(visited);
+            bounds.push([f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+          } else {
+            m.addTo(notVisited);
+          }
+        });
+        if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 9 });
+        if (status) status.textContent = (data.features || []).length + ' events on the map';
+      })
+      .catch(function () {
+        if (status) status.textContent = 'Could not load the points';
+      });
+
+    function bind(id, layer) {
+      var button = document.getElementById(id);
+      if (!button) return;
+      button.addEventListener('click', function () {
+        var on = button.classList.toggle('on');
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) { map.addLayer(layer); } else { map.removeLayer(layer); }
+      });
+    }
+
+    bind('toggle-visited', visited);
+    bind('toggle-not-visited', notVisited);
+  })();
+</script>
+{% endblock %}

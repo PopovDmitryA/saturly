@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block page_title %}{{ title }} — {{ site_name }}{% endblock %}</title>
+<meta name="description" content="{% block description %}Deep, beautiful statistics for your weekly timed 5k: events, records, rankings, achievements and maps.{% endblock %}">
+<meta name="theme-color" content="#0a0e17">
+<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+
+<meta property="og:site_name" content="saturly">
+<meta property="og:title" content="{% block og_title %}{{ title }}{% endblock %}">
+<meta property="og:description" content="{% block og_description %}Deep stats for your Saturday 5k.{% endblock %}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ base_url }}{{ request.url.path }}">
+<meta property="og:image" content="{{ base_url }}{% block og_image %}/og/default.png{% endblock %}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/app.css">
+{% block head %}{% endblock %}
+
+<script>
+  // Тему ставим до первой отрисовки, иначе тёмный сайт моргает светлым.
+  (function () {
+    try {
+      var saved = localStorage.getItem('saturly-theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.dataset.theme = saved;
+      } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="bm" x1="0" y1="0" x2="32" y2="32">
+            <stop offset="0" stop-color="#ff9a5a"/><stop offset="0.55" stop-color="#ff5e7a"/><stop offset="1" stop-color="#7b5cff"/>
+          </linearGradient>
+        </defs>
+        <rect x="2" y="6" width="2.6" height="20" rx="1" fill="url(#bm)"/>
+        <rect x="7" y="6" width="1.4" height="20" rx="0.7" fill="url(#bm)" opacity="0.85"/>
+        <rect x="10.5" y="6" width="3.2" height="20" rx="1.2" fill="url(#bm)"/>
+        <rect x="16" y="6" width="1.4" height="20" rx="0.7" fill="url(#bm)" opacity="0.85"/>
+        <rect x="19.5" y="6" width="2.6" height="20" rx="1" fill="url(#bm)"/>
+        <rect x="24.5" y="6" width="4" height="20" rx="1.4" fill="url(#bm)"/>
+      </svg>
+      saturly
+    </a>
+
+    <div class="search" id="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input class="input" type="search" placeholder="Find an event or athlete number" autocomplete="off" id="search-input">
+      <div id="search-results" hidden></div>
+    </div>
+
+    <nav class="nav">
+      <a href="/events" class="{{ 'active' if request.url.path.startswith('/events') }}">Events</a>
+      <a href="/rankings" class="{{ 'active' if request.url.path.startswith('/rankings') }}">Rankings</a>
+      <a href="/challenges" class="{{ 'active' if request.url.path.startswith('/challenges') }}">Achievements</a>
+      <a href="/map" class="{{ 'active' if request.url.path == '/map' }}">Map</a>
+      {% if user %}
+        <a href="/me" class="{{ 'active' if request.url.path.startswith('/me') }}">{{ user.short_name }}</a>
+      {% else %}
+        <a href="/login">Sign in</a>
+      {% endif %}
+      <button class="icon-btn" id="theme-toggle" title="Switch theme" aria-label="Switch theme">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h4>Explore</h4>
+        <a href="/events">All events</a>
+        <a href="/rankings">Rankings</a>
+        <a href="/challenges">Achievements</a>
+        <a href="/map">World map</a>
+      </div>
+      <div>
+        <h4>About</h4>
+        <a href="/about">What this is</a>
+        <a href="/coverage">Data coverage</a>
+        <a href="/privacy">Privacy</a>
+      </div>
+      <div style="max-width: 30rem">
+        <h4>saturly</h4>
+        <p class="small">
+          Statistics for the weekly free timed 5k, wherever you run it.
+          Not affiliated with any event organiser — made by runners who wanted the numbers back.
+        </p>
+        <p class="tiny faint" style="margin-top:.6rem">from the team behind run5k.run</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/static/js/app.js" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

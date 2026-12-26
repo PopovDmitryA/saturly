@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block page_title %}About saturly — {{ site_name }}{% endblock %}
+{% block description %}What saturly is: statistics for the weekly free timed 5k, brought back and shown properly.{% endblock %}
+{% block og_title %}About saturly{% endblock %}
+
+{% block content %}
+<div class="wrap-narrow stack" style="gap:1.25rem">
+
+  <section class="hero">
+    <h1>What this is</h1>
+    <p class="muted" style="margin-top:.6rem; font-size:1.05rem">
+      A statistics site for the weekly free timed 5k — every event, every finish,
+      every record, laid out the way runners actually talk about them.
+    </p>
+  </section>
+
+  <section class="card pad-lg stack" style="gap:.9rem">
+    <p>
+      For years the numbers were part of the fun. You would come home on a Saturday morning,
+      look up where your time landed, count how many events you had ticked off, argue with a
+      friend about who was closer to a hundred. Then the detailed statistics went away, and a
+      community that had spent two decades counting things was suddenly left without a
+      scoreboard.
+    </p>
+    <p>
+      saturly puts the counting back. Your finishes, your records, your streak, the events you
+      have run and the ones you have not, the achievements you were three runs away from and
+      never knew. Not a wall of raw tables, either — the point is to make a Saturday morning
+      look like something worth looking at.
+    </p>
+    <p>
+      Everything here is built on the experience we gathered running
+      <a href="https://run5k.run" rel="noopener">run5k.run</a> — the same ideas about what
+      runners want to see, the same care about getting the details right, now covering the
+      whole world instead of one corner of it. If you have used it, a lot of this will feel
+      familiar.
+    </p>
+    <p>
+      It is a work in progress and it always will be. New charts, new achievements, better
+      coverage. If something looks wrong or missing, it probably is — tell us, and we will
+      look at it. Meanwhile, see how honest we are about the gaps on the
+      <a href="/coverage">data coverage page</a>.
+    </p>
+  </section>
+
+  <section class="card">
+    <div class="card-title"><h2>The important line</h2></div>
+    <p class="small muted">
+      saturly is not affiliated with, endorsed by or connected to any event organiser.
+      It is an independent project made by enthusiasts — runners who wanted the numbers back
+      and decided to build them. Event names belong to their owners; we just count.
+    </p>
+  </section>
+
+  <section class="grid grid-3">
+    <a class="card" href="/events" style="color:inherit">
+      <h3>Events</h3>
+      <p class="small muted">Every location, with its history, records and hall of fame.</p>
+    </a>
+    <a class="card" href="/rankings" style="color:inherit">
+      <h3>Rankings</h3>
+      <p class="small muted">Most finishes, fastest times, age-graded bests, touring indices.</p>
+    </a>
+    <a class="card" href="/challenges" style="color:inherit">
+      <h3>Achievements</h3>
+      <p class="small muted">Two dozen collections and clubs, with the date you earned each one.</p>
+    </a>
+  </section>
+
+</div>
+{% endblock %}

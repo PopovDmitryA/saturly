@@ -1,0 +1,49 @@
+# Стек saturly для сервера.
+#
+# Предполагается запуск на том же хосте, где живёт pm-postgres с базой
+# результатов: контейнер приложения подключают к обеим docker-сетям, и
+# SOURCE_DATABASE_URL указывает на pm-postgres:5432 без выхода в интернет.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: saturly
+      POSTGRES_PASSWORD: ${SATURLY_DB_PASSWORD:?set in .env}
+      POSTGRES_DB: saturly
+    volumes:
+      - saturly_pgdata:/var/lib/postgresql/data
+    shm_size: 512mb
+    # Порт наружу не публикуем: доступ только из сети compose.
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://saturly:${SATURLY_DB_PASSWORD}@db:5432/saturly
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8020:8000"
+
+  # ETL по расписанию: раз в сутки обновляет агрегаты и сводку.
+  etl:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://saturly:${SATURLY_DB_PASSWORD}@db:5432/saturly
+    depends_on:
+      - db
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          python manage.py world || true
+          sleep 21600
+        done
+
+volumes:
+  saturly_pgdata:

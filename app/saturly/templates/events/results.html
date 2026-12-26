@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block page_title %}{{ e.name }} — latest results — {{ site_name }}{% endblock %}
+{% block description %}Full finisher list from the most recent {{ e.name }} event.{% endblock %}
+
+{%- set day = rows[0].run_date if rows else e.last_run_date -%}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.25rem">
+
+  <div class="breadcrumbs">
+    <a href="/">Home</a> → <a href="/events">Events</a> → <a href="/events/{{ e.slug }}">{{ e.name }}</a> → Latest results
+  </div>
+
+  <div class="card-title">
+    <div>
+      <h1>Latest results</h1>
+      <p class="muted" style="margin-top:.3rem">
+        {{ e.iso2 | flag }} <a href="/events/{{ e.slug }}">{{ e.name }}</a>
+        {%- if day %} · {{ day | date_fmt }} · {{ day | ago }}{% endif %}
+      </p>
+    </div>
+    <span class="muted small">{{ rows | length | thousands }} {{ rows | length | plural('finisher') }}</span>
+  </div>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="rank">Pos</th>
+          <th>Runner</th>
+          <th class="num">Time</th>
+          <th class="num">Age grade</th>
+          <th>Category</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="{{ 'me' if user and user.athlete_id == r.athlete_id }}">
+          <td class="rank {{ 'rank-%d' % r.position if r.position and r.position <= 3 }}">{{ r.position or '—' }}</td>
+          <td>
+            {% if r.athlete_id %}
+              <a href="/athletes/{{ r.athlete_id }}">{{ r.name or 'Athlete ' ~ r.athlete_id }}</a>
+            {% else %}
+              <span class="muted">Unknown</span>
+            {% endif %}
+          </td>
+          <td class="num mono">{{ r.finish_time_sec | time_fmt }}</td>
+          <td class="num">{{ r.age_grade | pct }}</td>
+          <td class="nowrap muted">{{ r.age_category or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="tiny faint">
+    Showing the first {{ rows | length | thousands }} finishers of this event.
+  </p>
+  {% else %}
+  <div class="card">
+    <div class="empty">
+      <h3>No results on record yet</h3>
+      <p class="small" style="margin-top:.4rem">This event has no finisher list we can show.</p>
+      <p style="margin-top:.9rem"><a class="btn sm secondary" href="/events/{{ e.slug }}">Back to the event</a></p>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

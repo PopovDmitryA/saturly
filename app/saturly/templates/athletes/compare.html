@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block page_title %}{{ a.display_name }} vs {{ b.display_name }} — {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  <div class="breadcrumbs"><a href="/">Home</a> → Head-to-head</div>
+
+  <section class="hero">
+    <div class="grid grid-2" style="align-items:center">
+      <div>
+        <h2><a href="/athletes/{{ a.athlete_id }}">{{ a.display_name }}</a></h2>
+        <div class="row" style="margin-top:.4rem">
+          {% if a.age_category %}<span class="chip">{{ a.age_category }}</span>{% endif %}
+          {% if a.home_event %}<span class="chip">{{ a.home_event.name }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="right">
+        <h2><a href="/athletes/{{ b.athlete_id }}">{{ b.display_name }}</a></h2>
+        <div class="row" style="margin-top:.4rem; justify-content:flex-end">
+          {% if b.age_category %}<span class="chip">{{ b.age_category }}</span>{% endif %}
+          {% if b.home_event %}<span class="chip">{{ b.home_event.name }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# --- Сводка бок о бок --- #}
+  <section class="card">
+    <div class="card-title"><h3>Side by side</h3></div>
+    <div class="table-wrap" style="border:none">
+      <table>
+        <tbody>
+          {% for r in cmp.rows %}
+          {# Подсветка большего значения; для времени выигрывает меньшее #}
+          {% set a_wins = r.a is not none and (r.b is none or (r.a < r.b if r.lower_wins else r.a > r.b)) %}
+          {% set b_wins = r.b is not none and (r.a is none or (r.b < r.a if r.lower_wins else r.b > r.a)) %}
+          <tr>
+            <td class="num" style="width:30%">
+              <span {% if a_wins %}style="color:var(--gold); font-weight:700"{% endif %}>
+                {% if r.format == 'time' %}{{ r.a | time_fmt }}{% elif r.format == 'percent' %}{{ r.a | pct }}{% else %}{{ r.a | thousands }}{% endif %}
+              </span>
+            </td>
+            <td class="center muted small">{{ r.label }}</td>
+            <td class="num right" style="width:30%">
+              <span {% if b_wins %}style="color:var(--gold); font-weight:700"{% endif %}>
+                {% if r.format == 'time' %}{{ r.b | time_fmt }}{% elif r.format == 'percent' %}{{ r.b | pct }}{% else %}{{ r.b | thousands }}{% endif %}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {# --- Общие старты --- #}
+  <section class="card">
+    <div class="card-title">
+      <h3>Same start line</h3>
+      <span class="muted small">
+        {{ cmp.together_total | thousands }} shared {{ cmp.together_total | plural('start') }}
+        · {{ cmp.shared_events }} shared {{ cmp.shared_events | plural('event') }}
+      </span>
+    </div>
+
+    {% if cmp.together_total %}
+      <div class="tiles" style="margin-bottom:1rem">
+        <div class="tile">
+          <div class="value">{{ cmp.a_faster }}</div>
+          <div class="label">{{ a.display_name.split()[0] }} faster</div>
+        </div>
+        <div class="tile">
+          <div class="value">{{ cmp.level }}</div>
+          <div class="label">Level</div>
+        </div>
+        <div class="tile">
+          <div class="value">{{ cmp.b_faster }}</div>
+          <div class="label">{{ b.display_name.split()[0] }} faster</div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="border:none">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Event</th>
+              <th class="num">{{ a.display_name.split()[0] }}</th>
+              <th class="num">{{ b.display_name.split()[0] }}</th>
+              <th class="num">Gap</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in cmp.together %}
+            <tr>
+              <td class="nowrap">{{ t.date | date_fmt('short') }}</td>
+              <td><a href="/events/{{ t.slug }}">{{ t.event_name }}</a></td>
+              <td class="num mono">{{ t.a_time | time_fmt }}{% if t.a_position %} <span class="tiny muted">({{ t.a_position }})</span>{% endif %}</td>
+              <td class="num mono">{{ t.b_time | time_fmt }}{% if t.b_position %} <span class="tiny muted">({{ t.b_position }})</span>{% endif %}</td>
+              <td class="num mono {{ 'verified' if t.delta < 0 }}">{{ t.delta | delta }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if cmp.together_total > cmp.together | length %}
+        <p class="tiny muted" style="margin-top:.6rem">Showing the latest {{ cmp.together | length }} shared starts.</p>
+      {% endif %}
+    {% else %}
+      <div class="empty">These two have never been in the same results sheet — yet.</div>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}

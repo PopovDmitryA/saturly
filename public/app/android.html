@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>saturly finish — установить на Android</title>
+<meta name="description" content="Открыть saturly finish в приложении Google Play.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0a0e17">
+<!--
+  Только системные шрифты и инлайн-стили. Страница нужна тем, у кого не
+  открываются сервисы Google в браузере; внешний CSS шрифтов с Google
+  блокировал бы отрисовку до таймаута.
+-->
+<style>
+  :root {
+    --ink: #0a0e17; --surface: rgba(255,255,255,0.05); --line: rgba(255,255,255,0.12);
+    --fg: #eef2f9; --muted: #8b93a7; --dawn-1: #ff9a5a; --dawn-2: #ff5e7a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--ink); color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px; line-height: 1.55; min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(70vw 40vh at 10% -10%, rgba(255,154,90,0.16), transparent 60%),
+      radial-gradient(60vw 36vh at 90% -6%, rgba(123,92,255,0.14), transparent 62%);
+  }
+  .wrap { position: relative; width: min(100% - 2.5rem, 480px); margin: 0 auto; padding: 2.5rem 0 3rem; }
+  .brand { display: inline-flex; align-items: center; gap: .5rem; color: var(--fg); text-decoration: none; font-weight: 800; font-size: 1.1rem; }
+  .brand svg { width: 24px; height: 24px; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 2rem 0 .5rem; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin-bottom: 1.6rem; }
+  .btn {
+    display: block; width: 100%; text-align: center; text-decoration: none;
+    padding: 1rem 1.2rem; border-radius: 14px; font-weight: 700; font-size: 1.1rem;
+    background: linear-gradient(92deg, var(--dawn-1), var(--dawn-2)); color: #1b1020;
+  }
+  .btn:active { filter: brightness(.95); }
+  .alt { display: block; text-align: center; margin-top: .9rem; color: #7fb0ff; text-decoration: none; }
+  .note {
+    margin-top: 2rem; padding: 1rem 1.1rem; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-size: .88rem; color: var(--muted);
+  }
+  .note a { color: #7fb0ff; word-break: break-all; }
+  .other { display: none; }
+  .other a { color: #7fb0ff; word-break: break-all; }
+  body.not-android .android { display: none; }
+  body.not-android .other { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="/">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="32" y2="32">
+        <stop offset="0" stop-color="#ff9a5a"/><stop offset=".55" stop-color="#ff5e7a"/><stop offset="1" stop-color="#7b5cff"/>
+      </linearGradient></defs>
+      <rect x="2" y="6" width="2.6" height="20" rx="1" fill="url(#g)"/>
+      <rect x="7" y="6" width="1.4" height="20" rx=".7" fill="url(#g)" opacity=".85"/>
+      <rect x="10.5" y="6" width="3.2" height="20" rx="1.2" fill="url(#g)"/>
+      <rect x="16" y="6" width="1.4" height="20" rx=".7" fill="url(#g)" opacity=".85"/>
+      <rect x="19.5" y="6" width="2.6" height="20" rx="1" fill="url(#g)"/>
+      <rect x="24.5" y="6" width="4" height="20" rx="1.4" fill="url(#g)"/>
+    </svg>
+    saturly
+  </a>
+
+  <h1>saturly finish</h1>
+
+  <div class="android">
+    <p class="lead">Открываем приложение Google Play… Если ничего не произошло — нажмите кнопку.</p>
+    <a class="btn" id="open" href="intent://details?id=run.saturly.finish#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Drun.saturly.finish;end">Открыть в Google Play</a>
+    <a class="alt" href="market://details?id=run.saturly.finish">Запасная ссылка</a>
+
+    <p class="note">
+      Если приложение не открывается: сначала станьте тестировщиком по ссылке
+      <a href="https://play.google.com/apps/testing/run.saturly.finish">https://play.google.com/apps/testing/run.saturly.finish</a>
+      (если страница не грузится — откройте её с компьютера или с VPN), потом вернитесь сюда.
+    </p>
+  </div>
+
+  <div class="other">
+    <p class="lead">Ссылка для Android-телефона. Откройте эту страницу на телефоне или перейдите в Google Play:</p>
+    <p><a href="https://play.google.com/store/apps/details?id=run.saturly.finish">https://play.google.com/store/apps/details?id=run.saturly.finish</a></p>
+  </div>
+</div>
+
+<script>
+// Без аналитики и внешних запросов: только выбор ветки и одна попытка перехода.
+(function () {
+  var isAndroid = /Android/i.test(navigator.userAgent || '');
+  if (!isAndroid) {
+    document.body.classList.add('not-android');
+    return;
+  }
+  var intent = document.getElementById('open').getAttribute('href');
+  // Автопопытка. Часть браузеров требует жест пользователя — тогда сработает кнопка.
+  setTimeout(function () { window.location.href = intent; }, 300);
+})();
+</script>
+</body>
+</html>

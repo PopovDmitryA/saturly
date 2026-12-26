@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block page_title %}{{ spec.title }} — rankings — {{ site_name }}{% endblock %}
+{% block og_title %}{{ spec.title }}{% endblock %}
+
+{% set genders = [('A', 'All'), ('M', 'Men'), ('W', 'Women')] %}
+{# Название страны берём из того же списка, что и фильтр. #}
+{% set country_name = (countries | selectattr('iso2', 'equalto', country) | map(attribute='name') | first) if country %}
+
+{# Значение рейтинга по формату метрики. #}
+{% macro value_of(fmt, v) -%}
+  {%- if fmt == 'time' -%}
+    {{ v | time_fmt }}
+  {%- elif fmt == 'percent' -%}
+    {{ v | pct }}
+  {%- elif fmt == 'km' -%}
+    {{ v | thousands }} km
+  {%- else -%}
+    {{ v | thousands }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.25rem">
+
+  <div>
+    <div class="breadcrumbs"><a href="/">Home</a> → <a href="/rankings">Rankings</a> → {{ spec.title }}</div>
+    <div class="card-title">
+      <h1>{{ spec.title }}</h1>
+      <span class="muted small">
+        {% if country %}{{ country | flag }} one country{% else %}worldwide{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="card stack" style="gap:.9rem">
+    <div class="pills">
+      {% for code, label in genders %}
+        <a class="{{ 'on' if gender == code }}"
+           href="/rankings/{{ metric }}?gender={{ code }}{% if country %}&country={{ country }}{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+
+    <form method="get" action="/rankings/{{ metric }}" data-autosubmit>
+      <input type="hidden" name="gender" value="{{ gender }}">
+      <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
+        <label class="field">
+          <span>Country</span>
+          <select class="input" name="country">
+            <option value="">Whole world</option>
+            {% for c in countries %}
+              <option value="{{ c.iso2 }}" {{ 'selected' if country == c.iso2 }}>
+                {{ c.iso2 | flag }} {{ c.name }} ({{ c.events }})
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="row" style="margin-top:.9rem">
+        <button class="btn sm" type="submit">Apply</button>
+        {% if country %}<a class="btn sm ghost" href="/rankings/{{ metric }}?gender={{ gender }}">Whole world</a>{% endif %}
+      </div>
+    </form>
+  </div>
+
+  {# Своё место показываем всегда, даже если оно далеко за пределами таблицы. #}
+  {% if me %}
+  <div class="card">
+    <div class="spread">
+      <div>
+        <h3>You</h3>
+        <p class="tiny muted">
+          {{ spec.title }}{% if country %} · {{ country | flag }} country ranking{% else %} · worldwide{% endif %}
+        </p>
+      </div>
+      <div class="row" style="gap:1.75rem">
+        <div class="right">
+          <div class="num" style="font-family:var(--font-display); font-size:1.55rem; font-weight:800">
+            #{{ me.rank | thousands }}
+          </div>
+          <div class="tiny muted">of {{ me.total | thousands }}</div>
+        </div>
+        <div class="right">
+          <div class="{{ 'mono' if spec.format == 'time' }}"
+               style="font-family:var(--font-display); font-size:1.55rem; font-weight:800">
+            {{ value_of(spec.format, me.value) }}
+          </div>
+          <div class="tiny muted">your value</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>Athlete</th>
+          <th class="num">{{ spec.title }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="{{ 'me' if user and user.athlete_id == row.athlete_id }}">
+          <td class="num rank {{ 'rank-1' if row.rank == 1 }}{{ 'rank-2' if row.rank == 2 }}{{ 'rank-3' if row.rank == 3 }}">
+            {{ row.rank | thousands }}
+          </td>
+          <td>
+            <a href="/athletes/{{ row.athlete_id }}">{{ row.athlete_name or 'Athlete ' ~ row.athlete_id }}</a>
+          </td>
+          <td class="num nowrap {{ 'mono' if spec.format == 'time' }}">
+            {{ value_of(spec.format, row.value) }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="tiny muted">
+    {{ meta.total | thousands }} ranked · updated {{ meta.built_at | ago }}
+  </p>
+  {% else %}
+  <div class="card">
+    <div class="empty">
+      <h3>This table has not been built yet</h3>
+      <p class="small" style="margin-top:.4rem">
+        Rankings are rebuilt in batches. This particular slice — {{ spec.title | lower }}{% if country %}
+        for {{ country | flag }} this country{% endif %}{% if gender != 'A' %},
+        {{ 'men' if gender == 'M' else 'women' }} only{% endif %} — has no rows on record right now.
+      </p>
+      <p style="margin-top:.9rem">
+        <a class="btn sm secondary" href="/rankings">All rankings</a>
+      </p>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

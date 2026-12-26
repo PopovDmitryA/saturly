@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block page_title %}saturly — deep stats for your Saturday 5k{% endblock %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  <section class="hero">
+    <div style="max-width: 46rem">
+      <h1>Your Saturday 5k, in numbers you'll love</h1>
+      <p class="muted" style="margin-top:.6rem; font-size:1.05rem">
+        Every event, every finish, every record — from the very first Saturday in 2004
+        to the one that just happened. Find your event, look up your history,
+        chase the achievements you didn't know you were close to.
+      </p>
+      <div class="row" style="margin-top:1.1rem">
+        {% if user and user.athlete_id %}
+          <a class="btn" href="/me">Open your dashboard</a>
+        {% else %}
+          <a class="btn" href="/login">Connect your profile</a>
+        {% endif %}
+        <a class="btn secondary" href="/events">Browse events</a>
+      </div>
+    </div>
+  </section>
+
+  {% if snapshot %}
+  <section>
+    <div class="card-title">
+      <h2>Last Saturday around the world</h2>
+      <span class="muted small">{{ snapshot.last_date | date_fmt }}</span>
+    </div>
+    <div class="tiles">
+      <div class="tile accent">
+        <div class="value">{{ snapshot.finishers | thousands }}</div>
+        <div class="label">Finishers</div>
+        {% if delta %}
+          <div class="sub {{ 'verified' if delta > 0 }}">
+            {{ '+' if delta > 0 }}{{ delta | thousands }} vs the week before
+          </div>
+        {% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ snapshot.events | thousands }}</div>
+        <div class="label">Events held</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ snapshot.fastest | time_fmt }}</div>
+        <div class="label">Fastest finish</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ snapshot.countries }}</div>
+        <div class="label">Countries</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ snapshot.total_finishes | compact }}</div>
+        <div class="label">Finishes on record</div>
+        <div class="sub">since {{ snapshot.since | date_fmt('month') }}</div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="grid grid-2">
+    {% if biggest %}
+    <section class="card">
+      <div class="card-title">
+        <h3>Biggest turnouts</h3>
+        <span class="muted tiny">last Saturday</span>
+      </div>
+      <div class="table-wrap" style="border:none">
+        <table>
+          <tbody>
+            {% for b in biggest %}
+            <tr>
+              <td>
+                <a href="/events/{{ b.slug }}">{{ b.name }}</a>
+                <div class="tiny muted">{{ b.iso2 | flag }} {{ b.country or '' }}{% if b.run_number %} · #{{ b.run_number }}{% endif %}</div>
+              </td>
+              <td class="num nowrap"><strong>{{ b.finishers }}</strong><div class="tiny muted">finishers</div></td>
+              <td class="num nowrap mono">{{ b.fastest_sec | time_fmt }}<div class="tiny muted">fastest</div></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="stack">
+      {% if milestones and milestones['items'] %}
+      <div class="card">
+        <div class="card-title"><h3>Milestone editions</h3></div>
+        <p class="tiny muted" style="margin-top:-.5rem;margin-bottom:.6rem">
+          Events that hit a round number last Saturday.
+        </p>
+        {% for m in milestones['items'][:6] %}
+          <div class="spread" style="padding:.35rem 0; border-bottom:1px solid var(--line)">
+            <a href="/events/{{ m.slug }}">{{ m.name }}</a>
+            <span class="chip amber">#{{ m.run_number }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-title"><h3>Start somewhere</h3></div>
+        <div class="pills">
+          {% for c in countries %}
+            <a href="/events?country={{ c.iso2 }}">{{ c.iso2 | flag }} {{ c.name }} <span class="faint">{{ c.events }}</span></a>
+          {% endfor %}
+          <a href="/events">All countries →</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="grid grid-3">
+    <a class="card" href="/rankings" style="color:inherit">
+      <h3>Rankings</h3>
+      <p class="small muted">Most finishes, fastest times, age-graded bests, touring indices — worldwide and by country.</p>
+    </a>
+    <a class="card" href="/challenges" style="color:inherit">
+      <h3>Achievements</h3>
+      <p class="small muted">Stopwatch Bingo, Alphabeteer, p-index, Cowell Club and two dozen more — with the exact date you earned each level.</p>
+    </a>
+    <a class="card" href="/map" style="color:inherit">
+      <h3>Map</h3>
+      <p class="small muted">Every event on one map. Connect your profile to see where you have been and what is nearest that you haven't run.</p>
+    </a>
+  </section>
+
+</div>
+{% endblock %}

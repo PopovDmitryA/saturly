@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block page_title %}Achievements and challenges — {{ site_name }}{% endblock %}
+{% block description %}Every achievement you can collect: Stopwatch Bingo, Alphabeteer, p-index, Cowell Club and more — each level dated from your full history.{% endblock %}
+
+{# Порог в единицах челленджа: время идёт как «sub 25:00», проценты — с %. #}
+{% macro threshold_of(fmt, t) -%}
+  {%- if fmt == 'time' -%}
+    {{ t | time_fmt }}
+  {%- elif fmt == 'percent' -%}
+    {{ t | pct(0) }}
+  {%- else -%}
+    {{ t | thousands }}
+  {%- endif -%}
+{%- endmacro %}
+
+{# Текущее значение по правилам витрины. #}
+{% macro value_of(meta, ch) -%}
+  {%- if meta.format == 'time' -%}
+    {{ '—' if ch.value >= 100000 else ch.value | time_fmt }}
+  {%- elif meta.format == 'percent' -%}
+    {{ ch.value | pct(0) }}
+  {%- else -%}
+    {{ ch.value | thousands }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  <div>
+    <div class="breadcrumbs"><a href="/">Home</a> → Achievements</div>
+    <div class="card-title">
+      <h1>Achievements and challenges</h1>
+      <span class="muted small">{{ challenge_meta | length }} tracked</span>
+    </div>
+    <p class="muted small">
+      Everything here is counted across your whole history, from your very first finish to the latest one.
+      Each level keeps the date you first reached it, so an achievement earned years ago still shows the day it happened.
+    </p>
+  </div>
+
+  {% if not has_profile %}
+  <div class="banner">
+    <a href="/login">Connect your profile to see your progress</a> — thresholds below are the same for everyone,
+    but the medals and dates only appear once we know which athlete you are.
+  </div>
+  {% endif %}
+
+  {% for group, items in grouped.items() if items %}
+    <section class="stack">
+      <div class="card-title">
+        <h2>{{ group_titles[group] }}</h2>
+        <span class="muted tiny">{{ items | length }} {{ items | length | plural('achievement') }}</span>
+      </div>
+
+      <div class="grid grid-3">
+        {% for item in items %}
+          {% set meta = item.meta %}
+          {% set mine = item.mine %}
+          {# У взятого челленджа пороги могут быть ужаты под реальный размер
+             коллекции — тогда показываем именно его сетку, а не общую. #}
+          {% set tiers = mine.tiers if mine else item.tiers %}
+          <div class="card stack" style="gap:.7rem">
+
+            <div>
+              <h3><a href="/challenges/{{ meta.code }}">{{ meta.title }}</a></h3>
+              <p class="tiny muted">{{ meta.tagline }}</p>
+            </div>
+
+            <div class="stack" style="gap:.25rem">
+              {% for tier in tier_order if tier in tiers %}
+                <div class="spread tiny">
+                  <span class="faint">{{ tier_titles[tier] }}</span>
+                  <span class="nowrap num">
+                    {{ threshold_of(meta.format, tiers[tier][0]) }} /
+                    {{ threshold_of(meta.format, tiers[tier][1]) }} /
+                    {{ threshold_of(meta.format, tiers[tier][2]) }}
+                  </span>
+                </div>
+              {% endfor %}
+            </div>
+
+            {% if mine %}
+              <div class="spread" style="align-items:flex-end">
+                <div>
+                  <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800">
+                    {{ value_of(meta, mine) }}
+                  </div>
+                  <div class="tiny muted">
+                    {{ meta.unit }}{% if mine.total %} of {{ mine.total | thousands }}{% endif %}
+                  </div>
+                </div>
+                <div class="row" style="gap:.3rem; flex-wrap:nowrap">
+                  {% for tier in tier_order if tier in tiers %}
+                    {% for level in levels %}
+                      {% set threshold = tiers[tier][loop.index0] %}
+                      {# Даты есть не у всех метрик (волонтёрство их не хранит),
+                         поэтому взятый уровень проверяем ещё и по значению. #}
+                      {% set got = (tier ~ ':' ~ level) in mine.level_dates
+                                   or (mine.value <= threshold if meta.format == 'time' else mine.value >= threshold) %}
+                      {% if got %}
+                        <span class="medal {{ level }}"
+                              title="{{ tier_titles[tier] }} {{ level_titles[level] }} · {{ threshold_of(meta.format, threshold) }} {{ meta.unit }}{% if (tier ~ ':' ~ level) in mine.level_dates %} · {{ mine.level_dates[tier ~ ':' ~ level] | date_fmt('short') }}{% endif %}">
+                          {{ level_titles[level][0] }}
+                        </span>
+                      {% endif %}
+                    {% endfor %}
+                  {% endfor %}
+                </div>
+              </div>
+
+              {% set nt = mine.next_target %}
+              {% if nt %}
+                <div>
+                  <div class="spread tiny muted" style="margin-bottom:.3rem">
+                    <span>Next: {{ tier_titles[nt[0]] }} {{ level_titles[nt[1]] }}</span>
+                    <span class="nowrap">
+                      {% if meta.format == 'time' %}
+                        sub {{ nt[2] | time_fmt }}
+                      {% else %}
+                        {{ (nt[2] - mine.value) | thousands }} to go
+                      {% endif %}
+                    </span>
+                  </div>
+                  <div class="bar"><i style="width:{{ (mine.progress_to_next() * 100) | round(1) }}%"></i></div>
+                </div>
+              {% else %}
+                <div><span class="chip green">Complete</span></div>
+              {% endif %}
+            {% endif %}
+
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+
+</div>
+{% endblock %}

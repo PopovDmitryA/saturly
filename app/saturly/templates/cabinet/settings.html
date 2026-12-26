@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block page_title %}Settings — {{ site_name }}{% endblock %}
+{% block description %}Your saturly account: home event, connected athlete profile and sign-out.{% endblock %}
+
+{% block content %}
+<div class="wrap-narrow stack" style="gap:1.25rem">
+
+  <div class="breadcrumbs"><a href="/me">Your dashboard</a> · Settings</div>
+
+  <section>
+    <h1>Settings</h1>
+    {% if user and user.email %}
+      <p class="muted small" style="margin-top:.4rem">Signed in as {{ user.email }}</p>
+    {% endif %}
+  </section>
+
+  {# --- Домашняя площадка --- #}
+  <section class="card">
+    <div class="card-title"><h2>Home event</h2></div>
+    <p class="small muted" style="margin-top:-.5rem; margin-bottom:.9rem">
+      Distances to events you have not run yet are measured from here.
+      Use the short name from the event address — for example <span class="mono">bushy</span>
+      from <span class="mono">/events/bushy</span>. Leave it empty to fall back to the event you run most.
+    </p>
+    <form method="post" action="/me/settings" class="row" style="align-items:flex-end">
+      <label class="field" style="flex:1; min-width:12rem">
+        <span>Event code</span>
+        <input class="input mono" type="text" name="home_slug"
+               value="{{ user.home_slug or '' if user else '' }}"
+               placeholder="bushy" autocomplete="off">
+      </label>
+      <button class="btn" type="submit">Save</button>
+    </form>
+    {% if home_event %}
+      <p class="small" style="margin-top:.7rem">
+        Currently <a href="/events/{{ home_event.slug }}">{{ home_event.name }}</a>
+        {% if home_event.iso2 %}<span class="tiny muted">{{ home_event.iso2 | flag }} {{ home_event.country_name or '' }}</span>{% endif %}
+      </p>
+    {% elif user and user.home_slug %}
+      <div class="banner warn" style="margin-top:.7rem">
+        We could not find an event with the code <span class="mono">{{ user.home_slug }}</span>.
+        Check it on the <a href="/events">events list</a>.
+      </div>
+    {% endif %}
+  </section>
+
+  {# --- Привязанный профиль --- #}
+  <section class="card">
+    <div class="card-title"><h2>Connected profile</h2></div>
+    {% if user and user.athlete_id %}
+      <div class="spread" style="flex-wrap:wrap; gap:.7rem">
+        <div>
+          <div class="small">
+            <a href="/athletes/{{ user.athlete_id }}">Athlete A{{ user.athlete_id }}</a>
+          </div>
+          <div class="tiny muted">Your dashboard and private statistics are built from this profile.</div>
+        </div>
+        <form method="post" action="/unlink">
+          <button class="btn secondary sm" type="submit">Disconnect</button>
+        </form>
+      </div>
+      <p class="tiny muted" style="margin-top:.7rem">
+        Disconnecting removes the link between this account and the athlete number.
+        Your results stay where they are — see the <a href="/privacy">privacy page</a>
+        if you want the profile hidden from the site.
+      </p>
+    {% else %}
+      <p class="small muted">No athlete profile connected yet.</p>
+      <div class="row" style="margin-top:.7rem">
+        <a class="btn" href="/me">Connect a profile</a>
+      </div>
+    {% endif %}
+  </section>
+
+  {# --- Выход --- #}
+  <section class="card">
+    <div class="card-title"><h2>Session</h2></div>
+    <div class="spread" style="flex-wrap:wrap; gap:.7rem">
+      <p class="small muted">Signing out ends this session on this device only.</p>
+      <a class="btn ghost" href="/logout">Sign out</a>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

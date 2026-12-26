@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block page_title %}{{ p.display_name }} — achievements — {{ site_name }}{% endblock %}
+{% block og_title %}{{ p.display_name }} — achievements{% endblock %}
+
+{% set levels = ['bronze', 'silver', 'gold'] %}
+{% set tier_order = ['easy', 'medium', 'hard', 'solo'] %}
+{% set month_names = ['January', 'February', 'March', 'April', 'May', 'June',
+                      'July', 'August', 'September', 'October', 'November', 'December'] %}
+{# Челленджи, у которых есть собственная сетка клеток. #}
+{% set with_cells = ['stopwatch_bingo', 'position_bingo', 'alphabeteer', 'numerator',
+                     'months', 'compass_club', 'fibonacci'] %}
+{% set wide_cells = ['alphabeteer', 'months', 'compass_club', 'fibonacci'] %}
+
+{# Текущее значение по правилам витрины: число, время или проценты. #}
+{% macro value_of(meta, ch) -%}
+  {%- if meta.format == 'time' -%}
+    {{ '—' if ch.value >= 100000 else ch.value | time_fmt }}
+  {%- elif meta.format == 'percent' -%}
+    {{ ch.value | pct(0) }}
+  {%- else -%}
+    {{ ch.value | thousands }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  <div>
+    <div class="breadcrumbs">
+      <a href="/athletes/{{ p.athlete_id }}">{{ p.display_name }}</a> · Achievements
+    </div>
+    <div class="card-title">
+      <h1>Achievements</h1>
+      <span class="muted small">{{ p.challenges | length }} tracked</span>
+    </div>
+    <p class="muted small">
+      Every level carries the date it was first reached — the whole history is replayed
+      finish by finish, so nothing here depends on when the page was opened.
+    </p>
+  </div>
+
+  {% for group, items in grouped.items() %}
+    {% if items %}
+    <section class="stack">
+      <div class="card-title">
+        <h2>{{ group_titles[group] }}</h2>
+        <span class="muted tiny">{{ items | length }} {{ items | length | plural('achievement') }}</span>
+      </div>
+
+      <div class="grid grid-2">
+        {% for meta, ch in items %}
+        <div class="card stack" style="gap:.8rem">
+
+          <div class="spread" style="align-items:flex-start">
+            <div>
+              <h3>{{ meta.title }}</h3>
+              <p class="tiny muted">{{ meta.tagline }}</p>
+            </div>
+            <div class="right nowrap">
+              <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800">
+                {{ value_of(meta, ch) }}
+              </div>
+              {% if ch.total %}<div class="tiny muted">of {{ ch.total | thousands }} {{ meta.unit }}</div>{% endif %}
+            </div>
+          </div>
+
+          {# Ступени: сперва собираем их одним проходом, потом рисуем.
+             Взятый уровень определяем и по дате, и по значению: даты есть не у
+             всех метрик — волонтёрские счётчики приходят из источника без них,
+             и по одним только level_dates медали остались бы пустыми. #}
+          {% set steps = [] %}
+          {% set ns = namespace(next=none) %}
+          {% for tier in tier_order %}
+            {% if tier in ch.tiers %}
+              {% set cells = [] %}
+              {% for level in levels %}
+                {% set key = tier ~ ':' ~ level %}
+                {% set threshold = ch.tiers[tier][loop.index0] %}
+                {% set got = key in ch.level_dates or (ch.value <= threshold if meta.format == 'time' else ch.value >= threshold) %}
+                {% set _ = cells.append({
+                  'level': level,
+                  'threshold': threshold,
+                  'got': got,
+                  'date': ch.level_dates[key] if key in ch.level_dates else none
+                }) %}
+                {% if not got and ns.next is none %}
+                  {% set ns.next = {'tier': tier, 'level': level, 'threshold': threshold} %}
+                {% endif %}
+              {% endfor %}
+              {% set _ = steps.append({'tier': tier, 'cells': cells}) %}
+            {% endif %}
+          {% endfor %}
+
+          {# Медали: по тиру сложности, внутри — бронза/серебро/золото. #}
+          <div class="row" style="gap:1.1rem; align-items:flex-start">
+            {% for step in steps %}
+              <div>
+                <div class="tiny faint" style="margin-bottom:.3rem">{{ tier_titles[step.tier] }}</div>
+                <div class="row" style="gap:.5rem; flex-wrap:nowrap">
+                  {% for c in step.cells %}
+                    <div class="center">
+                      <span class="medal {{ c.level if c.got else 'none' }}"
+                            title="{{ level_titles[c.level] }} · {{ c.threshold | time_fmt if meta.format == 'time' else c.threshold }} {{ meta.unit }}">
+                        {{ level_titles[c.level][0] }}
+                      </span>
+                      <div class="tiny faint nowrap" style="margin-top:.2rem">
+                        {{ c.date | date_fmt('short') if c.date else '—' }}
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+
+          {# Прогресс до следующей ступени. Для метрик «чем меньше, тем лучше»
+             (время) доля считается наоборот — порог к текущему значению. #}
+          {% if ns.next %}
+            {% if meta.format == 'time' %}
+              {% set share = (ns.next.threshold / ch.value * 100) if ch.value else 0 %}
+            {% else %}
+              {% set share = (ch.value / ns.next.threshold * 100) if ns.next.threshold else 100 %}
+            {% endif %}
+            <div>
+              <div class="spread tiny muted" style="margin-bottom:.3rem">
+                <span>Next: {{ tier_titles[ns.next.tier] }} {{ level_titles[ns.next.level] }}</span>
+                <span class="nowrap">
+                  {% if meta.format == 'time' %}
+                    sub {{ ns.next.threshold | time_fmt }}
+                  {% elif meta.format == 'percent' %}
+                    {{ ns.next.threshold - ch.value }} points to go
+                  {% else %}
+                    {{ (ns.next.threshold - ch.value) | thousands }} to go
+                  {% endif %}
+                </span>
+              </div>
+              <div class="bar"><i style="width:{{ [[share, 100] | min, 0] | max | round(1) }}%"></i></div>
+            </div>
+          {% else %}
+            <div><span class="chip green">Complete</span></div>
+          {% endif %}
+
+          {% if meta.code in with_cells and ch.detail.cells %}
+            <details data-remember="challenge-{{ meta.code }}">
+              <summary class="small muted" style="cursor:pointer">Show the card</summary>
+              <div class="cells {{ 'wide' if meta.code in wide_cells }}" style="margin-top:.7rem">
+                {% for c in ch.detail.cells %}
+                  {% if c.letter is defined %}
+                    {% set label = c.letter %}
+                  {% elif c.word is defined %}
+                    {% set label = c.word[0] | upper %}
+                  {% elif c.month is defined %}
+                    {% set label = month_names[c.month - 1][:3] %}
+                  {% else %}
+                    {% set label = c.n %}
+                  {% endif %}
+                  <span class="cell {{ 'done' if c.done }}"
+                        title="{{ label }}{% if c.date %} · {{ c.date | date_fmt('short') }}{% endif %}">{{ label }}</span>
+                {% endfor %}
+              </div>
+              {% if ch.detail.missing %}
+                <p class="tiny muted" style="margin-top:.5rem">
+                  Still missing: {{ ch.detail.missing[:20] | join(', ') }}{% if ch.detail.missing | length > 20 %} …{% endif %}
+                </p>
+              {% endif %}
+            </details>
+          {% endif %}
+
+          <p class="tiny faint" style="margin:0">{{ meta.description }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  {% endfor %}
+
+  <div class="row">
+    <a class="btn secondary" href="/athletes/{{ p.athlete_id }}">Back to profile</a>
+    <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/runs">All runs</a>
+    <a class="btn secondary" href="/challenges">How these work</a>
+  </div>
+
+</div>
+{% endblock %}

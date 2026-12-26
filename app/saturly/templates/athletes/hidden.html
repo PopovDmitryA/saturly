@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block page_title %}Profile hidden — {{ site_name }}{% endblock %}
+{% block og_title %}Profile hidden{% endblock %}
+{% block description %}This profile is not shown at the athlete's own request.{% endblock %}
+
+{% block content %}
+<div class="wrap-narrow stack" style="gap:1rem">
+  <section class="hero">
+    <h1>This profile is hidden</h1>
+    <p class="muted" style="margin-top:.6rem">
+      The athlete asked not to be listed here, so their history, achievements and rankings
+      are not shown. The request applies to every page on the site and takes effect immediately.
+    </p>
+    <div class="row" style="margin-top:1.1rem">
+      <a class="btn secondary" href="/privacy">Read the privacy page</a>
+      <a class="btn secondary" href="/events">Browse events</a>
+    </div>
+  </section>
+
+  <p class="small muted">
+    If this is your own number, sign in and connect your profile — you will still see everything about yourself.
+  </p>
+</div>
+{% endblock %}

@@ -1,0 +1,520 @@
+{% extends "base.html" %}
+{% block og_image %}/og/athlete/{{ p.athlete_id }}.png{% endblock %}
+{% block page_title %}{{ p.display_name }} — {{ site_name }}{% endblock %}
+{% block og_title %}{{ p.display_name }}{% endblock %}
+{% block description %}{{ p.total_runs }} {{ p.total_runs | plural('finish', 'finishes') }} at {{ p.total_events }} {{ p.total_events | plural('location') }} in {{ p.total_countries }} {{ p.total_countries | plural('country', 'countries') }}.{% endblock %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  {# --- Шапка профиля --- #}
+  <section class="hero">
+    <div class="spread" style="align-items:flex-start; flex-wrap:wrap">
+      <div style="max-width:44rem">
+        <h1>{{ p.display_name }}</h1>
+        <div class="row" style="margin-top:.7rem">
+          {% if p.age_category %}<span class="chip">{{ p.age_category }}</span>{% endif %}
+          <span class="chip">#{{ p.athlete_id }}</span>
+          {% if p.clubs.runs and p.clubs.runs.current %}
+            <span class="chip amber">{{ p.clubs.runs.current }} club</span>
+          {% endif %}
+          {% if p.clubs.junior and p.clubs.junior.current %}
+            <span class="chip violet">juniors {{ p.clubs.junior.current }}</span>
+          {% endif %}
+          {% if p.clubs.volunteer and p.clubs.volunteer.current %}
+            <span class="chip green">volunteer {{ p.clubs.volunteer.current }}</span>
+          {% endif %}
+          {% if is_me %}<span class="chip green verified">verified profile</span>{% endif %}
+        </div>
+        {% if p.total_runs %}
+          <p class="muted small" style="margin-top:.7rem">
+            First finish {{ p.first_run_date | date_fmt }}{% if p.home_event %} · home event
+            <a href="/events/{{ p.home_slug }}">{{ p.home_event.name }}</a>
+            ({{ p.home_runs }} {{ p.home_runs | plural('finish', 'finishes') }}){% endif %}
+            · last seen {{ p.last_run_date | ago }}
+          </p>
+        {% endif %}
+      </div>
+      <div class="row">
+        <button class="btn" id="share-btn" data-athlete="{{ p.athlete_id }}" data-name="{{ p.display_name }}">Share</button>
+        {% if user and user.athlete_id and user.athlete_id != p.athlete_id %}
+          <a class="btn secondary" href="/compare?a={{ user.athlete_id }}&b={{ p.athlete_id }}">Compare with me</a>
+        {% endif %}
+        <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/challenges">Achievements</a>
+        <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/map">Map</a>
+      </div>
+    </div>
+  </section>
+
+  {% if not p.total_runs %}
+    <div class="empty">No finishes on record for this athlete number yet.</div>
+  {% else %}
+
+  {# --- Обзорные цифры: видны всем --- #}
+  <section>
+    <div class="tiles">
+      <div class="tile accent">
+        <div class="value">{{ p.total_runs | thousands }}</div>
+        <div class="label">Finishes</div>
+        {% if p.junior_runs %}<div class="sub">{{ p.junior_runs }} of them juniors</div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.total_events | thousands }}</div>
+        <div class="label">Locations</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.total_countries }}</div>
+        <div class="label">Countries</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.pb_sec | time_fmt }}</div>
+        <div class="label">Personal best</div>
+        {% set pb_event = p.events | selectattr('slug', 'equalto', p.pb_slug) | first %}
+        {% if pb_event %}
+          <div class="sub"><a href="/events/{{ pb_event.slug }}">{{ pb_event.name }}</a></div>
+        {% endif %}
+        {% if p.pb_date %}<div class="tiny muted">{{ p.pb_date | date_fmt('short') }}</div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.best_age_grade | pct }}</div>
+        <div class="label">Best age grade</div>
+        {% if p.avg_age_grade %}<div class="sub">{{ p.avg_age_grade | pct }} on average</div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.volunteer_credits | thousands }}</div>
+        <div class="label">Volunteer shifts</div>
+        {% if p.volunteer_roles %}
+          <div class="sub">{{ p.volunteer_roles | length }} different {{ p.volunteer_roles | length | plural('role') }}</div>
+        {% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ (p.total_time_sec // 3600) | thousands }}</div>
+        <div class="label">Hours running</div>
+        <div class="sub mono">{{ p.total_time_sec | time_fmt }}</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ p.total_distance_km | round(0) | int | thousands }}</div>
+        <div class="label">Kilometres</div>
+        {% if p.wins %}<div class="sub">{{ p.wins }} {{ p.wins | plural('win') }}</div>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# --- Лестница клубов по числу финишей --- #}
+  {% if p.clubs.runs and p.clubs.runs.next %}
+  <section class="card">
+    <div class="card-title">
+      <h3>Next club</h3>
+      <span class="muted small">{{ p.clubs.runs.to_next }} to go</span>
+    </div>
+    <div class="spread" style="margin-bottom:.45rem">
+      <span class="small muted">{{ p.clubs.runs.current or 0 }}</span>
+      <span class="small muted">{{ p.clubs.runs.next }}</span>
+    </div>
+    <div class="bar"><i style="width:{{ (p.clubs.runs.progress * 100) | round(1) }}%"></i></div>
+  </section>
+  {% endif %}
+
+  {% if not deep %}
+
+    <div class="banner">
+      Detailed statistics — the Saturday calendar, finish-time distribution, achievements and
+      rankings — are shown to the owner of this profile only.
+      <a href="/privacy">How profile privacy works</a>.
+    </div>
+
+  {% else %}
+
+  {# --- В этот день --- #}
+  {% if on_this_day %}
+  <section class="card">
+    <div class="card-title">
+      <h3>On this day</h3>
+      <span class="muted tiny">give or take a few days</span>
+    </div>
+    {% set hero = on_this_day[0] %}
+    <div class="spread" style="align-items:flex-start">
+      <div>
+        <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800">
+          {{ hero.run.finish_time_sec | time_fmt }}
+          <span class="muted small mono">{{ hero.run.finish_time_sec | pace }}/km</span>
+        </div>
+        <div class="small">
+          <a href="/events/{{ hero.run.slug }}">{{ hero.run.event_name }}</a>
+          {% if hero.run.position %}· {{ hero.run.position }}{{ 'st' if hero.run.position == 1 else 'nd' if hero.run.position == 2 else 'rd' if hero.run.position == 3 else 'th' }}{% endif %}
+        </div>
+      </div>
+      <div class="right">
+        <div class="small">{{ hero.run.run_date | date_fmt }}</div>
+        <div class="tiny muted">{{ hero.run.run_date | ago }}</div>
+      </div>
+    </div>
+    {% if on_this_day | length > 1 %}
+      <div class="row" style="margin-top:.8rem">
+        {% for v in on_this_day[1:] %}
+          <span class="chip">{{ v.run.run_date | date_fmt('short') }} · {{ v.run.finish_time_sec | time_fmt }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {# --- Календарь суббот --- #}
+  {% if heatmap and heatmap.years %}
+  <section class="card">
+    <div class="card-title">
+      <h3>Saturdays</h3>
+      <span class="muted tiny">one square per Saturday</span>
+    </div>
+    <div class="heatmap">
+      {% for year in heatmap.years %}
+        <div class="hrow">
+          <span class="hyear">{{ year }}</span>
+          {% for cell in heatmap.cells[year] %}
+            <span class="hcell {{ 'run' if cell.state == 'run' }}"
+                  title="{{ cell.date }}{% if cell.time %} · {{ cell.time | time_fmt }}{% endif %}"></span>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <p class="tiny muted" style="margin-top:.5rem">
+      Filled squares are Saturdays with a finish.
+    </p>
+  </section>
+  {% endif %}
+
+  {# --- Гистограмма времён --- #}
+  {% if histogram and histogram.bins %}
+  {% set hmax = histogram.bins | map(attribute='count') | max %}
+  <section class="card">
+    <div class="card-title">
+      <h3>Finish times</h3>
+      <span class="muted tiny">{{ histogram.bin_seconds }}s buckets</span>
+    </div>
+    <div class="histogram">
+      {% for b in histogram.bins %}
+        <div class="hbar {{ 'best' if b.is_best }}"
+             style="height:{{ (b.count / hmax * 100) | round(1) if hmax else 0 }}%"
+             title="{{ b.start | time_fmt }}–{{ (b.start + histogram.bin_seconds) | time_fmt }} · {{ b.count }} {{ b.count | plural('finish', 'finishes') }}"></div>
+      {% endfor %}
+    </div>
+    <div class="row small muted" style="margin-top:.6rem">
+      <span>Best <strong class="mono">{{ histogram.best | time_fmt }}</strong></span>
+      <span>Median <strong class="mono">{{ histogram.median | time_fmt }}</strong></span>
+      <span>Average <strong class="mono">{{ histogram.average | time_fmt }}</strong></span>
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- Лучшее время каждого года: ежегодно обновляемая цель даже для тех,
+        кто уже никогда не побьёт PB десятилетней давности --- #}
+  {% if p.season_bests and p.season_bests | length > 1 %}
+  <section class="card">
+    <div class="card-title">
+      <h3>Season bests</h3>
+      <span class="muted tiny">fastest run of each year</span>
+    </div>
+    {% set sb_years = p.season_bests.keys() | list %}
+    {% set sb_min = p.season_bests.values() | map(attribute='time') | min %}
+    {% set sb_max = p.season_bests.values() | map(attribute='time') | max %}
+    <div class="table-wrap" style="border:none">
+      <table>
+        <tbody>
+          {% set prev = namespace(t=none) %}
+          {% for year, sb in p.season_bests.items() %}
+          <tr {% if sb.time == sb_min %}class="me"{% endif %}>
+            <td class="num" style="width:4rem">{{ year }}</td>
+            <td class="num mono nowrap" style="width:6rem"><strong>{{ sb.time | time_fmt }}</strong></td>
+            <td style="min-width:8rem">
+              {% set span = (sb_max - sb_min) if sb_max > sb_min else 1 %}
+              <div class="bar"><i style="width:{{ (100 - (sb.time - sb_min) / span * 75) | round(1) }}%"></i></div>
+            </td>
+            <td class="num mono small {{ 'verified' if prev.t is not none and sb.time < prev.t }}">
+              {% if prev.t is not none %}{{ (sb.time - prev.t) | delta }}{% endif %}
+            </td>
+            <td class="small"><a href="/events/{{ sb.slug }}">{{ sb.name }}</a></td>
+            <td class="tiny muted nowrap">{{ sb.date | date_fmt('short') }}</td>
+          </tr>
+          {% set prev.t = sb.time %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- Лучшие достижения: сортируем по весу тира и уровня --- #}
+  {% set level_weight = {'bronze': 1, 'silver': 2, 'gold': 3} %}
+  {% set tier_weight = {'solo': 0, 'easy': 0, 'medium': 3, 'hard': 6} %}
+  {% set earned = [] %}
+  {% for code, ch in p.challenges.items() %}
+    {% if ch.best_level %}
+      {% set _ = earned.append({
+        'code': code,
+        'ch': ch,
+        'score': tier_weight.get(ch.best_tier, 0) + level_weight.get(ch.best_level, 0)
+      }) %}
+    {% endif %}
+  {% endfor %}
+  {% if earned %}
+  <section class="card">
+    <div class="card-title">
+      <h3>Best achievements</h3>
+      <a class="small" href="/athletes/{{ p.athlete_id }}/challenges">All {{ p.challenges | length }} →</a>
+    </div>
+    <div class="grid grid-3">
+      {% for item in (earned | sort(attribute='score', reverse=true))[:6] %}
+        {% set meta = challenge_meta[item.code] %}
+        <div class="row" style="flex-wrap:nowrap; align-items:flex-start">
+          <span class="medal {{ item.ch.best_level }}">{{ level_titles[item.ch.best_level][0] }}</span>
+          <div>
+            <div><strong>{{ meta.title }}</strong></div>
+            <div class="tiny muted">
+              {{ tier_titles[item.ch.best_tier] }} · {{ level_titles[item.ch.best_level] }}
+              {% set stamp = item.ch.level_dates[item.ch.best_tier ~ ':' ~ item.ch.best_level] %}
+              {% if stamp %}· {{ stamp | date_fmt('short') }}{% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- Места в рейтингах --- #}
+  {% if ranks %}
+  <section class="card">
+    <div class="card-title"><h3>Rankings</h3></div>
+    <div class="table-wrap" style="border:none">
+      <table>
+        <tbody>
+          {% for r in ranks %}
+            {% set params = [] %}
+            {% if r.scope and r.scope.startswith('country:') %}{% set _ = params.append('country=' + r.scope[8:]) %}{% endif %}
+            {% if r.gender and r.gender != 'A' %}{% set _ = params.append('gender=' + r.gender) %}{% endif %}
+            <tr>
+              <td>
+                <a href="/rankings/{{ r.metric }}{{ '?' + params | join('&') if params }}">{{ r.metric | replace('_', ' ') | capitalize }}</a>
+                <div class="tiny muted">
+                  {{ 'worldwide' if r.scope == 'world' else r.scope[8:] | upper }}{% if r.gender and r.gender != 'A' %} · {{ 'men' if r.gender == 'M' else 'women' }}{% endif %}
+                </div>
+              </td>
+              <td class="num nowrap">
+                <strong class="rank {{ 'rank-1' if r.rank == 1 }}{{ 'rank-2' if r.rank == 2 }}{{ 'rank-3' if r.rank == 3 }}">#{{ r.rank | thousands }}</strong>
+              </td>
+              <td class="num nowrap tiny muted">
+                {% if r.total %}of {{ r.total | thousands }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {# --- Последние пробежки --- #}
+  <section>
+    <div class="card-title">
+      <h2>Runs</h2>
+      <a class="small" href="/athletes/{{ p.athlete_id }}/runs">All {{ p.total_runs | thousands }} →</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Event</th>
+            <th class="num">Time</th>
+            <th class="num">Position</th>
+            <th class="num">Age grade</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in (p.history | reverse | list)[:10] %}
+            <tr>
+              <td class="nowrap">{{ v.run.run_date | date_fmt('short') }}</td>
+              <td>
+                <a href="/events/{{ v.run.slug }}">{{ v.run.event_name }}</a>
+                {% if v.run.iso2 %}<span class="tiny muted">{{ v.run.iso2 | flag }}</span>{% endif %}
+              </td>
+              <td class="num nowrap mono">{{ v.run.finish_time_sec | time_fmt }}</td>
+              <td class="num">{{ v.run.position or '—' }}</td>
+              <td class="num">{{ v.run.age_grade | pct if v.run.age_grade else '—' }}</td>
+              <td class="nowrap">
+                {% if v.is_pb %}<span class="chip amber">PB</span>{% endif %}
+                {% if v.is_course_pb %}<span class="chip blue">course PB</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {# --- Вехи --- #}
+  {% if p.milestones %}
+  <section class="card">
+    <div class="card-title">
+      <h3>The story so far</h3>
+      <span class="muted tiny">newest first</span>
+    </div>
+    <div class="timeline">
+      {% for m in p.milestones[:12] %}
+        <div class="item">
+          <div>
+            <strong>{{ m.title }}</strong>
+            {% if m.detail %}
+              <div class="tiny muted">
+                {% if m.slug %}<a href="/events/{{ m.slug }}">{{ m.detail }}</a>{% else %}{{ m.detail }}{% endif %}
+              </div>
+            {% endif %}
+          </div>
+          <div class="when">
+            {{ m.when | date_fmt('short') }}
+            <button class="btn ghost sm share-milestone" title="Share this milestone"
+                    data-kind="{{ m.kind }}" data-when="{{ m.when | date_fmt('iso') }}"
+                    data-title="{{ m.title }}" style="margin-left:.5rem">↗</button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="grid grid-2">
+    {# --- Ближайшие непосещённые --- #}
+    {% if nendy %}
+    <section class="card">
+      <div class="card-title">
+        <h3>Nearest not done yet</h3>
+        <span class="muted tiny">from the home event</span>
+      </div>
+      <div class="table-wrap" style="border:none">
+        <table>
+          <tbody>
+            {% for n in nendy %}
+              <tr>
+                <td>
+                  <a href="/events/{{ n.slug }}">{{ n.name }}</a>
+                  <div class="tiny muted">{{ n.iso2 | flag }} {{ n.country or '' }}</div>
+                </td>
+                <td class="num nowrap">{{ n.km }} km</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:.7rem">
+        <a class="btn secondary sm" href="/athletes/{{ p.athlete_id }}/map">See them on the map</a>
+      </div>
+    </section>
+    {% endif %}
+
+    {# --- Покрытие стран --- #}
+    {% if coverage %}
+    <section class="card">
+      <div class="card-title">
+        <h3>Country coverage</h3>
+        <span class="muted tiny">locations finished</span>
+      </div>
+      <div class="stack" style="gap:.55rem">
+        {% for c in coverage[:12] %}
+          <div>
+            <div class="spread" style="margin-bottom:.25rem">
+              <span class="small">{{ c.iso2 | flag }} {{ c.name }}</span>
+              <span class="tiny muted nowrap">{{ c.done | thousands }} / {{ c.total | thousands }} · {{ c.share | pct }}</span>
+            </div>
+            <div class="bar"><i style="width:{{ c.share }}%"></i></div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  {% endif %}{# deep #}
+
+  {# --- Куда дальше --- #}
+  <section class="card">
+    <div class="row">
+      <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/runs">All runs</a>
+      <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/challenges">Achievements</a>
+      <a class="btn secondary" href="/athletes/{{ p.athlete_id }}/map">Map</a>
+    </div>
+  </section>
+
+  {% endif %}{# total_runs #}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// «Поделиться»: на мобильных отдаём готовую карточку 9:16 в системную шторку
+// (Web Share API умеет файлы), на десктопе просто скачиваем PNG.
+(function () {
+  var btn = document.getElementById('share-btn');
+  if (!btn) return;
+  btn.addEventListener('click', async function () {
+    var id = btn.dataset.athlete;
+    var name = btn.dataset.name;
+    btn.disabled = true;
+    btn.textContent = 'Preparing…';
+    try {
+      var resp = await fetch('/share/athlete/' + id + '.png');
+      var blob = await resp.blob();
+      var file = new File([blob], 'saturly-' + id + '.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: name + ' on saturly',
+          text: name + "'s Saturday 5k stats — saturly.run"
+        });
+      } else {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'saturly-' + id + '.png';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+    } catch (e) {
+      /* пользователь закрыл шторку — это не ошибка */
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Share';
+    }
+  });
+})();
+
+// Кнопки «↗» у вех: рендерим карточку конкретной вехи и отдаём в шторку.
+(function () {
+  var athleteId = document.getElementById('share-btn');
+  athleteId = athleteId ? athleteId.dataset.athlete : null;
+  if (!athleteId) return;
+  document.querySelectorAll('.share-milestone').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      b.disabled = true;
+      try {
+        var url = '/share/athlete/' + athleteId + '/milestone.png?kind=' +
+          encodeURIComponent(b.dataset.kind) + '&when=' + encodeURIComponent(b.dataset.when);
+        var resp = await fetch(url);
+        if (!resp.ok) throw new Error('render failed');
+        var blob = await resp.blob();
+        var file = new File([blob], 'saturly-milestone.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: b.dataset.title, text: b.dataset.title + ' — saturly.run' });
+        } else {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'saturly-milestone.png';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        }
+      } catch (e) {} finally { b.disabled = false; }
+    });
+  });
+})();
+</script>
+{% endblock %}

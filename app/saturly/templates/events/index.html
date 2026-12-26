@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block page_title %}Every event in the world — {{ site_name }}{% endblock %}
+{% block description %}Browse every weekly timed 5k on record: attendance, finishes, median times and first run dates for {{ data.total | thousands }} events.{% endblock %}
+
+{# Строка фильтров для пагинации: page подставляется отдельно. #}
+{%- set qs -%}
+q={{ filters.q | urlencode }}&country={{ (filters.country or '') | urlencode }}&series={{ filters.series or '' }}&status={{ filters.status | urlencode }}&sort={{ filters.sort | urlencode }}
+{%- endset -%}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.25rem">
+
+  <div class="breadcrumbs"><a href="/">Home</a> → Events</div>
+
+  <div class="card-title">
+    <h1>Every event in the world</h1>
+    <span class="muted small">
+      {{ data.total | thousands }} {{ data.total | plural('event') }} found
+    </span>
+  </div>
+
+  <form class="card" method="get" action="/events" data-autosubmit>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))">
+      <label class="field">
+        <span>Search</span>
+        <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="Event or town name">
+      </label>
+
+      <label class="field">
+        <span>Country</span>
+        <select class="input" name="country">
+          <option value="">All countries</option>
+          {% for c in data.countries %}
+            <option value="{{ c.iso2 }}" {{ 'selected' if filters.country == c.iso2 }}>
+              {{ c.iso2 | flag }} {{ c.name }} ({{ c.events }})
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Series</span>
+        <select class="input" name="series">
+          <option value="" {{ 'selected' if not filters.series }}>All series</option>
+          <option value="1" {{ 'selected' if filters.series == 1 }}>5k</option>
+          <option value="2" {{ 'selected' if filters.series == 2 }}>Juniors</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Status</span>
+        <select class="input" name="status">
+          <option value="active" {{ 'selected' if filters.status == 'active' }}>Active</option>
+          <option value="historical" {{ 'selected' if filters.status == 'historical' }}>Historical</option>
+          <option value="all" {{ 'selected' if filters.status == 'all' }}>All</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Sort by</span>
+        <select class="input" name="sort">
+          <option value="name" {{ 'selected' if filters.sort == 'name' }}>Name</option>
+          <option value="finishers" {{ 'selected' if filters.sort == 'finishers' }}>Most finishes</option>
+          <option value="attendance" {{ 'selected' if filters.sort == 'attendance' }}>Biggest turnout</option>
+          <option value="events" {{ 'selected' if filters.sort == 'events' }}>Most events held</option>
+          <option value="newest" {{ 'selected' if filters.sort == 'newest' }}>Newest</option>
+          <option value="oldest" {{ 'selected' if filters.sort == 'oldest' }}>Oldest</option>
+          <option value="fastest" {{ 'selected' if filters.sort == 'fastest' }}>Fastest median</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row" style="margin-top:.9rem">
+      <button class="btn sm" type="submit">Apply</button>
+      <a class="btn sm ghost" href="/events">Reset</a>
+      <span class="tiny faint">Page {{ data.page }} of {{ data.pages }}</span>
+    </div>
+  </form>
+
+  {% if data['items'] %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Event</th>
+          <th>Country</th>
+          <th class="num">Events held</th>
+          <th class="num">Finishes</th>
+          <th class="num">Avg turnout</th>
+          <th class="num">Median time</th>
+          <th class="num">First run</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in data['items'] %}
+        <tr>
+          <td>
+            <a href="/events/{{ e.slug }}">{{ e.name }}</a>
+            {% if e.is_junior %}<span class="chip violet">juniors</span>{% endif %}
+            {% if not e.is_active %}<span class="chip">closed</span>{% endif %}
+            {% if e.location %}<div class="tiny muted">{{ e.location }}</div>{% endif %}
+          </td>
+          <td class="nowrap">{{ e.iso2 | flag }} {{ e.country_name or '—' }}</td>
+          <td class="num">{{ e.events_held | thousands }}</td>
+          <td class="num">{{ e.total_finishes | thousands }}</td>
+          <td class="num">{{ e.avg_attendance | round | int if e.avg_attendance else '—' }}</td>
+          <td class="num mono">{{ e.median_time_sec | time_fmt }}</td>
+          <td class="num nowrap">{{ e.first_run_date | date_fmt('short') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if data.pages > 1 %}
+  <div class="pills" style="justify-content:center">
+    {% if data.page > 1 %}
+      <a href="/events?{{ qs }}&page={{ data.page - 1 }}">← Previous</a>
+    {% endif %}
+    {% for n in range(1, data.pages + 1) %}
+      {% if n == 1 or n == data.pages or (n >= data.page - 2 and n <= data.page + 2) %}
+        <a class="{{ 'on' if n == data.page }}" href="/events?{{ qs }}&page={{ n }}">{{ n }}</a>
+      {% elif n == data.page - 3 or n == data.page + 3 %}
+        <span class="chip">…</span>
+      {% endif %}
+    {% endfor %}
+    {% if data.page < data.pages %}
+      <a href="/events?{{ qs }}&page={{ data.page + 1 }}">Next →</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="card">
+    <div class="empty">
+      <h3>Nothing matches those filters</h3>
+      <p class="small" style="margin-top:.4rem">
+        Try a shorter search term, another country, or include historical events.
+      </p>
+      <p style="margin-top:.9rem"><a class="btn sm secondary" href="/events">Clear filters</a></p>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

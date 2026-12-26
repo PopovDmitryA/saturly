@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block page_title %}Rankings — {{ site_name }}{% endblock %}
+{% block description %}Worldwide and per-country rankings: most finishes, fastest times, best age grade, touring and volunteering indices.{% endblock %}
+
+{# Порядок групп фиксируем здесь: словарь из роутера строится по HUB_ORDER,
+   но витрина не должна зависеть от порядка вставки. #}
+{% set group_order = ['Running', 'Touring', 'Volunteering', 'Other'] %}
+
+{# Значение рейтинга по формату метрики. #}
+{% macro value_of(fmt, v) -%}
+  {%- if fmt == 'time' -%}
+    {{ v | time_fmt }}
+  {%- elif fmt == 'percent' -%}
+    {{ v | pct }}
+  {%- elif fmt == 'km' -%}
+    {{ v | thousands }} km
+  {%- else -%}
+    {{ v | thousands }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  <div>
+    <div class="breadcrumbs"><a href="/">Home</a> → Rankings</div>
+    <div class="card-title">
+      <h1>Rankings</h1>
+      <span class="muted small">
+        {% if country %}one country{% else %}worldwide{% endif %}
+      </span>
+    </div>
+    <p class="muted small">
+      Every table is rebuilt from the full history, so your place is the real one —
+      not a guess from the visible top.
+    </p>
+  </div>
+
+  <form class="card" method="get" action="/rankings" data-autosubmit>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
+      <label class="field">
+        <span>Country</span>
+        <select class="input" name="country">
+          <option value="">Whole world</option>
+          {% for c in countries %}
+            <option value="{{ c.iso2 }}" {{ 'selected' if country == c.iso2 }}>
+              {{ c.iso2 | flag }} {{ c.name }} ({{ c.events }})
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="row" style="margin-top:.9rem">
+      <button class="btn sm" type="submit">Apply</button>
+      {% if country %}<a class="btn sm ghost" href="/rankings">Whole world</a>{% endif %}
+    </div>
+  </form>
+
+  {% for group in group_order if groups[group] is defined and groups[group] %}
+    <section class="stack">
+      <div class="card-title">
+        <h2>{{ group }}</h2>
+        <span class="muted tiny">
+          {{ groups[group] | length }} {{ groups[group] | length | plural('table') }}
+        </span>
+      </div>
+
+      <div class="grid grid-3">
+        {% for card in groups[group] %}
+        <div class="card stack" style="gap:.7rem">
+          <h3>
+            <a href="/rankings/{{ card.metric }}{% if country %}?country={{ country }}{% endif %}">{{ card.title }}</a>
+          </h3>
+
+          <div class="stack" style="gap:.35rem">
+            {% for row in card.top %}
+              {% set place = ['gold', 'silver', 'bronze'][loop.index0] %}
+              <div class="spread">
+                <span class="row" style="gap:.5rem; flex-wrap:nowrap">
+                  <span class="medal {{ place }}">{{ row.rank }}</span>
+                  <a href="/athletes/{{ row.athlete_id }}">{{ row.athlete_name or 'Athlete ' ~ row.athlete_id }}</a>
+                </span>
+                <span class="num nowrap {{ 'mono' if card.format == 'time' }}">
+                  {{ value_of(card.format, row.value) }}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+
+          <div class="spread tiny muted">
+            <span>{{ card.total | thousands }} ranked</span>
+            <a href="/rankings/{{ card.metric }}{% if country %}?country={{ country }}{% endif %}">Full table →</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+
+</div>
+{% endblock %}

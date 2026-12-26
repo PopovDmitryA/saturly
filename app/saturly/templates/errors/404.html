@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block page_title %}Page not found — {{ site_name }}{% endblock %}
+{% block description %}That page does not exist.{% endblock %}
+
+{% block content %}
+<div class="wrap-narrow">
+  <section class="card pad-lg center">
+    <h1>Page not found</h1>
+    <p class="muted" style="margin-top:.6rem">
+      That address does not lead anywhere. It may have moved, or never existed.
+    </p>
+    <div class="row" style="margin-top:1.2rem; justify-content:center">
+      <a class="btn" href="/events">Browse events</a>
+      <a class="btn secondary" href="/rankings">See rankings</a>
+      <a class="btn ghost" href="/">Home</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

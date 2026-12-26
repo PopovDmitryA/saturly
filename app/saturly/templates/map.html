@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<div class="wrap stack">
+
+  <div class="spread">
+    <div>
+      <h1>Every event on one map</h1>
+      <p class="muted small">
+        {{ countries | length }} countries.
+        {% if has_profile %}
+          You have finished at {{ visited_count }} of them — visited events are highlighted.
+        {% else %}
+          <a href="/login">Connect your profile</a> to light up the ones you have run.
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  <form class="row" data-autosubmit id="map-filters" onsubmit="return false">
+    <label class="field">
+      <span>Country</span>
+      <select class="input" id="f-country">
+        <option value="">All countries</option>
+        {% for c in countries %}
+          <option value="{{ c.iso2 }}">{{ c.name }} ({{ c.events }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>Series</span>
+      <select class="input" id="f-series">
+        <option value="">All events</option>
+        <option value="1">5k</option>
+        <option value="2">Juniors 2k</option>
+      </select>
+    </label>
+    {% if has_profile %}
+    <div class="pills" style="align-self:flex-end">
+      <button type="button" class="on" id="t-visited">Visited</button>
+      <button type="button" class="on" id="t-todo">Not visited</button>
+    </div>
+    {% endif %}
+  </form>
+
+  <div id="map" class="map"></div>
+
+  <p class="tiny muted">
+    Tiles © OpenStreetMap contributors. Junior events are shown in purple.
+  </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var map = L.map('map', { worldCopyJump: true, zoomSnap: 1 }).setView([25, 5], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 18
+  }).addTo(map);
+
+  var layer = L.layerGroup().addTo(map);
+  var showVisited = true, showTodo = true;
+  var athleteId = {{ (user.athlete_id if user and user.athlete_id else 0) }};
+
+  // Кластеризация своя, по сетке в пикселях текущего зума: готовые плагины
+  // тянут лишнюю зависимость, а логика здесь на двадцать строк.
+  var CELL = 46;
+  var features = [];
+
+  function icon(props) {
+    var cls = props.visited ? 'visited' : (props.series === 2 ? 'junior' : 'not-visited');
+    var size = props.visited ? 12 : 8;
+    return L.divIcon({
+      className: '',
+      html: '<div class="pin ' + cls + '" style="width:' + size + 'px;height:' + size + 'px"></div>',
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2]
+    });
+  }
+
+  function popup(p) {
+    var lines = ['<strong><a href="/events/' + p.slug + '">' + p.name + '</a></strong>'];
+    if (p.country) lines.push('<div class="tiny muted">' + p.country + '</div>');
+    if (p.runs) lines.push('<div class="tiny">' + p.runs.toLocaleString() + ' events held</div>');
+    if (p.visited) lines.push('<div class="tiny verified">You have run here' + (p.myruns ? ' · ' + p.myruns + '×' : '') + '</div>');
+    return lines.join('');
+  }
+
+  function draw() {
+    layer.clearLayers();
+    var zoom = map.getZoom();
+    var visible = features.filter(function (f) {
+      var p = f.properties;
+      if (p.visited && !showVisited) return false;
+      if (!p.visited && !showTodo) return false;
+      return true;
+    });
+
+    if (zoom >= 7 || visible.length < 400) {
+      visible.forEach(function (f) {
+        var c = f.geometry.coordinates;
+        L.marker([c[1], c[0]], { icon: icon(f.properties) })
+          .bindPopup(popup(f.properties))
+          .addTo(layer);
+      });
+      return;
+    }
+
+    var cells = {};
+    visible.forEach(function (f) {
+      var c = f.geometry.coordinates;
+      var pt = map.project([c[1], c[0]], zoom);
+      var key = Math.floor(pt.x / CELL) + ':' + Math.floor(pt.y / CELL);
+      (cells[key] = cells[key] || []).push(f);
+    });
+
+    Object.keys(cells).forEach(function (key) {
+      var group = cells[key];
+      if (group.length === 1) {
+        var c = group[0].geometry.coordinates;
+        L.marker([c[1], c[0]], { icon: icon(group[0].properties) })
+          .bindPopup(popup(group[0].properties))
+          .addTo(layer);
+        return;
+      }
+      var lat = 0, lon = 0, visited = 0;
+      group.forEach(function (f) {
+        lat += f.geometry.coordinates[1];
+        lon += f.geometry.coordinates[0];
+        if (f.properties.visited) visited++;
+      });
+      var size = Math.min(46, 22 + String(group.length).length * 7);
+      // Число в грозди — это количество ПЛОЩАДОК, а не людей: складывать
+      // посетителей соседних площадок нельзя, там во многом одни и те же лица.
+      L.marker([lat / group.length, lon / group.length], {
+        icon: L.divIcon({
+          className: '',
+          html: '<div class="cluster" style="width:' + size + 'px;height:' + size + 'px">' + group.length + '</div>',
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2]
+        })
+      }).on('click', function () {
+        map.setView([lat / group.length, lon / group.length], Math.min(map.getZoom() + 3, 12));
+      }).addTo(layer);
+    });
+  }
+
+  function load() {
+    var country = document.getElementById('f-country').value;
+    var series = document.getElementById('f-series').value;
+    var url = athleteId
+      ? '/api/athletes/' + athleteId + '/visited.geojson'
+      : '/api/events.geojson?status=active';
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        features = d.features.filter(function (f) {
+          if (country && f.properties.iso2 !== country) return false;
+          if (series && String(f.properties.series) !== series) return false;
+          return true;
+        });
+        draw();
+      });
+  }
+
+  document.getElementById('f-country').addEventListener('change', load);
+  document.getElementById('f-series').addEventListener('change', load);
+  map.on('zoomend moveend', draw);
+
+  var tv = document.getElementById('t-visited');
+  var tt = document.getElementById('t-todo');
+  if (tv && tt) {
+    // Последний включённый тумблер не отжимается: пустая карта бесполезна.
+    tv.addEventListener('click', function () {
+      if (showVisited && !showTodo) return;
+      showVisited = !showVisited; tv.classList.toggle('on', showVisited); draw();
+    });
+    tt.addEventListener('click', function () {
+      if (showTodo && !showVisited) return;
+      showTodo = !showTodo; tt.classList.toggle('on', showTodo); draw();
+    });
+  }
+
+  load();
+})();
+</script>
+{% endblock %}

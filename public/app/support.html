@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>saturly finish — Support</title>
+<meta name="description" content="Support for the saturly finish app: what it is and how to reach the developer.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<meta name="theme-color" content="#0a0e17">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0a0e17; --surface: rgba(255,255,255,0.04); --line: rgba(255,255,255,0.1);
+    --fg: #eef2f9; --muted: #8b93a7;
+    --dawn-1: #ff9a5a; --dawn-2: #ff5e7a; --dawn-3: #7b5cff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--ink); color: var(--fg);
+    font-family: "Inter", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(60vw 40vh at 12% -10%, rgba(255,154,90,0.14), transparent 60%),
+      radial-gradient(50vw 36vh at 88% -6%, rgba(123,92,255,0.12), transparent 62%);
+  }
+  .wrap { position: relative; width: min(100% - 2.5rem, 720px); margin: 0 auto; padding: 2.5rem 0 4rem; }
+  .brand { display: inline-flex; align-items: center; gap: .55rem; color: var(--fg); text-decoration: none; font-family: "Sora", sans-serif; font-weight: 800; font-size: 1.15rem; }
+  .brand svg { width: 26px; height: 26px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 2.2rem; }
+  .lang { display: flex; gap: .3rem; }
+  .lang button {
+    font: inherit; font-size: .85rem; color: var(--muted); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 999px; padding: .3rem .85rem; cursor: pointer;
+  }
+  .lang button.on { color: var(--fg); border-color: var(--dawn-2); }
+  h1 { font-family: "Sora", sans-serif; font-size: clamp(1.6rem, 4.5vw, 2.2rem); letter-spacing: -0.01em; margin-bottom: .4rem; }
+  .sub { color: var(--muted); margin-bottom: 2rem; }
+  h2 { font-family: "Sora", sans-serif; font-size: 1.1rem; margin: 1.8rem 0 .5rem; }
+  p { margin: .6rem 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.3rem 1.4rem; margin: 1.1rem 0; }
+  .contact { display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem; }
+  .contact a {
+    display: inline-flex; align-items: center; gap: .5rem; width: fit-content;
+    color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+    border-radius: 999px; padding: .5rem 1.05rem; text-decoration: none; font-weight: 500;
+  }
+  .contact a:hover { border-color: var(--dawn-2); }
+  a { color: #7fb0ff; }
+  .divider { border: none; border-top: 1px solid var(--line); margin: 3rem 0; }
+  .foot { color: var(--muted); font-size: .85rem; margin-top: 3rem; }
+  @media (max-width: 480px) { body { font-size: 15px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="32" y2="32">
+          <stop offset="0" stop-color="#ff9a5a"/><stop offset=".55" stop-color="#ff5e7a"/><stop offset="1" stop-color="#7b5cff"/>
+        </linearGradient></defs>
+        <rect x="2" y="6" width="2.6" height="20" rx="1" fill="url(#g)"/>
+        <rect x="7" y="6" width="1.4" height="20" rx=".7" fill="url(#g)" opacity=".85"/>
+        <rect x="10.5" y="6" width="3.2" height="20" rx="1.2" fill="url(#g)"/>
+        <rect x="16" y="6" width="1.4" height="20" rx=".7" fill="url(#g)" opacity=".85"/>
+        <rect x="19.5" y="6" width="2.6" height="20" rx="1" fill="url(#g)"/>
+        <rect x="24.5" y="6" width="4" height="20" rx="1.4" fill="url(#g)"/>
+      </svg>
+      saturly
+    </a>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="ru">RU</button>
+    </div>
+  </div>
+
+  <!-- ===================== EN ===================== -->
+  <section data-block="en">
+    <h1>saturly finish — Support</h1>
+    <p class="sub">Developer: Dmitrii Popov</p>
+
+    <div class="card">
+      <p><strong>saturly finish</strong> is a free offline toolkit for timing amateur running
+      events: a stopwatch, a barcode scanner and an organizer screen, with the event's phones
+      talking to each other over Bluetooth — no internet, no accounts, no servers.</p>
+    </div>
+
+    <h2>Get in touch</h2>
+    <p>Questions, bug reports, ideas — we answer both channels:</p>
+    <div class="contact">
+      <a href="https://t.me/Popov_Dmitry" rel="noopener">Telegram · @Popov_Dmitry</a>
+      <a href="mailto:support@saturly.run">Email · support@saturly.run</a>
+    </div>
+
+    <h2>Your data</h2>
+    <p>The app doesn't send event data to any servers: everything travels between phones over
+    Bluetooth. The one exception is the scanner's service diagnostics on Android (Google ML Kit);
+    see the <a href="/app/privacy">privacy policy</a>.</p>
+  </section>
+
+  <hr class="divider" data-block="divider">
+
+  <!-- ===================== RU ===================== -->
+  <section data-block="ru" lang="ru">
+    <h1>saturly finish — Поддержка</h1>
+    <p class="sub">Разработчик: Дмитрий Попов (Dmitrii Popov)</p>
+
+    <div class="card">
+      <p><strong>saturly finish</strong> — бесплатный офлайн-инструмент для финиша любительских
+      забегов: секундомер, сканер карточек и экран организатора; телефоны забега связываются
+      между собой по Bluetooth — без интернета, аккаунтов и серверов.</p>
+    </div>
+
+    <h2>Как связаться</h2>
+    <p>Вопросы, ошибки, идеи — отвечаем в обоих каналах:</p>
+    <div class="contact">
+      <a href="https://t.me/Popov_Dmitry" rel="noopener">Telegram · @Popov_Dmitry</a>
+      <a href="mailto:support@saturly.run">Почта · support@saturly.run</a>
+    </div>
+
+    <h2>Ваши данные</h2>
+    <p>Приложение не отправляет данные забега на серверы: всё передаётся между телефонами по
+    Bluetooth. Исключение — служебная диагностика сканера на Android (Google ML Kit), подробнее
+    в <a href="/app/privacy">политике конфиденциальности</a>.</p>
+  </section>
+
+  <p class="foot">
+    <a href="/app/privacy" data-lang-text
+       data-en="saturly finish — privacy policy"
+       data-ru="saturly finish — политика конфиденциальности">saturly finish — privacy policy</a>
+  </p>
+</div>
+
+<script>
+// Тот же переключатель, что на странице политики: без JS видны оба языка.
+(function () {
+  var buttons = document.querySelectorAll('.lang button');
+  function apply(lang) {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-block]').forEach(function (el) {
+      var block = el.getAttribute('data-block');
+      el.style.display = (block === lang) ? '' : 'none';
+    });
+    document.querySelectorAll('[data-lang-text]').forEach(function (el) {
+      el.textContent = el.getAttribute('data-' + lang) || el.textContent;
+    });
+    buttons.forEach(function (b) { b.classList.toggle('on', b.dataset.lang === lang); });
+    try { localStorage.setItem('saturly-app-lang', lang); } catch (e) {}
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { apply(b.dataset.lang); });
+  });
+  var saved = null;
+  try { saved = localStorage.getItem('saturly-app-lang'); } catch (e) {}
+  var auto = (navigator.language || '').toLowerCase().indexOf('ru') === 0 ? 'ru' : 'en';
+  apply(saved === 'ru' || saved === 'en' ? saved : auto);
+})();
+</script>
+</body>
+</html>

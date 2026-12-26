@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block page_title %}{{ meta.title }} — achievements — {{ site_name }}{% endblock %}
+{% block og_title %}{{ meta.title }}{% endblock %}
+{% block description %}{{ meta.tagline }}. {{ meta.description }}{% endblock %}
+
+{% set month_names = ['January', 'February', 'March', 'April', 'May', 'June',
+                      'July', 'August', 'September', 'October', 'November', 'December'] %}
+{# Челленджи с широкими клетками: буквы, месяцы, стороны света. #}
+{% set wide_cells = ['alphabeteer', 'months', 'compass_club', 'fibonacci'] %}
+
+{% macro threshold_of(fmt, t) -%}
+  {%- if fmt == 'time' -%}
+    {{ t | time_fmt }}
+  {%- elif fmt == 'percent' -%}
+    {{ t | pct(0) }}
+  {%- else -%}
+    {{ t | thousands }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro value_of(fmt, v) -%}
+  {%- if fmt == 'time' -%}
+    {{ '—' if v >= 100000 else v | time_fmt }}
+  {%- elif fmt == 'percent' -%}
+    {{ v | pct(0) }}
+  {%- else -%}
+    {{ v | thousands }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  <div>
+    <div class="breadcrumbs"><a href="/">Home</a> → <a href="/challenges">Achievements</a> → {{ meta.title }}</div>
+    <div class="card-title">
+      <h1>{{ meta.title }}</h1>
+      <span class="muted small">{{ group_titles[meta.group] }}</span>
+    </div>
+    <p class="muted" style="margin-top:.3rem">{{ meta.tagline }}</p>
+    <p class="small muted" style="margin-top:.6rem; max-width:46rem">{{ meta.description }}</p>
+  </div>
+
+  {# Текущее состояние — только если знаем, чей это профиль. #}
+  {% if mine %}
+  <div class="card stack" style="gap:.9rem">
+    <div class="spread" style="align-items:flex-end">
+      <div>
+        <div style="font-family:var(--font-display); font-size:2.2rem; font-weight:800; line-height:1.1">
+          {{ value_of(meta.format, mine.value) }}
+        </div>
+        <div class="tiny muted">
+          {{ meta.unit }}{% if mine.total %} of {{ mine.total | thousands }}{% endif %}
+          {%- if p %} · {{ p.display_name }}{% endif %}
+        </div>
+      </div>
+      {% if mine.best_level %}
+        <div class="right">
+          <span class="medal {{ mine.best_level }}">{{ level_titles[mine.best_level][0] }}</span>
+          <div class="tiny muted" style="margin-top:.25rem">
+            {{ tier_titles[mine.best_tier] }} {{ level_titles[mine.best_level] }}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% set nt = mine.next_target %}
+    {% if nt %}
+      <div>
+        <div class="spread tiny muted" style="margin-bottom:.3rem">
+          <span>Next: {{ tier_titles[nt[0]] }} {{ level_titles[nt[1]] }} · {{ threshold_of(meta.format, nt[2]) }}</span>
+          <span class="nowrap">
+            {% if meta.format == 'time' %}
+              {{ (mine.value - nt[2]) | time_fmt }} to go
+            {% else %}
+              {{ (nt[2] - mine.value) | thousands }} to go
+            {% endif %}
+          </span>
+        </div>
+        <div class="bar"><i style="width:{{ (mine.progress_to_next() * 100) | round(1) }}%"></i></div>
+      </div>
+    {% else %}
+      <div><span class="chip green">Every level taken</span></div>
+    {% endif %}
+  </div>
+  {% elif not p %}
+  <div class="banner">
+    <a href="/login">Connect your profile to see your progress</a> — the thresholds below apply to everyone.
+  </div>
+  {% endif %}
+
+  {# Лестница порогов: тир × бронза/серебро/золото. #}
+  <section class="stack">
+    <div class="card-title">
+      <h2>Levels</h2>
+      <span class="muted tiny">{{ meta.unit }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tier</th>
+            {% for level in levels %}<th class="num">{{ level_titles[level] }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% set shown = mine.tiers if mine else tiers %}
+          {% for tier in tier_order if tier in shown %}
+          <tr>
+            <td class="nowrap">{{ tier_titles[tier] }}</td>
+            {% for level in levels %}
+              {% set threshold = shown[tier][loop.index0] %}
+              {% set key = tier ~ ':' ~ level %}
+              {% set earned_on = mine.level_dates[key] if mine and key in mine.level_dates %}
+              {# Даты есть не у всех метрик, поэтому взятый уровень проверяем и по значению. #}
+              {% set got = mine and (key in mine.level_dates
+                           or (mine.value <= threshold if meta.format == 'time' else mine.value >= threshold)) %}
+              <td class="num nowrap">
+                {% if got %}
+                  <span class="medal {{ level }}">{{ level_titles[level][0] }}</span>
+                {% endif %}
+                <span class="{{ 'mono' if meta.format == 'time' }}">{{ threshold_of(meta.format, threshold) }}</span>
+                {% if earned_on %}
+                  <div class="tiny faint">{{ earned_on | date_fmt('short') }}</div>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if mine and mine.detail %}
+
+    {# Сетка коллекции: клетки бинго, буквы, месяцы, номера. #}
+    {% if mine.detail.cells %}
+    <section class="stack">
+      <div class="card-title">
+        <h2>The card</h2>
+        <span class="muted tiny">
+          {{ mine.value | thousands }} of {{ mine.detail.cells | length }} filled
+        </span>
+      </div>
+      <div class="card">
+        <div class="cells {{ 'wide' if meta.code in wide_cells }}">
+          {% for c in mine.detail.cells %}
+            {% if c.letter is defined %}
+              {% set label = c.letter %}
+            {% elif c.word is defined %}
+              {% set label = c.word[0] | upper %}
+            {% elif c.month is defined %}
+              {% set label = month_names[c.month - 1][:3] %}
+            {% elif c.role is defined %}
+              {% set label = c.role[0] | upper %}
+            {% else %}
+              {% set label = c.n %}
+            {% endif %}
+            <span class="cell {{ 'done' if c.done }}"
+                  title="{{ label }}{% if c.date %} · {{ c.date | date_fmt('short') }}{% endif %}">{{ label }}</span>
+          {% endfor %}
+        </div>
+        {% if mine.detail.missing %}
+          <p class="tiny muted" style="margin-top:.7rem">
+            Still missing: {{ mine.detail.missing[:24] | join(', ') }}{% if mine.detail.missing | length > 24 %} …{% endif %}
+          </p>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {# Последние совпадения: дата и площадка. #}
+    {% if mine.detail.hits %}
+    <section class="stack">
+      <div class="card-title">
+        <h2>Latest hits</h2>
+        <span class="muted tiny">{{ mine.detail.hits | length }} shown</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Event</th>
+              <th class="num">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in mine.detail.hits | reverse %}
+            <tr>
+              <td class="num nowrap">{{ h.date | date_fmt('short') }}</td>
+              <td>{% if h.slug %}<a href="/events/{{ h.slug }}">{{ h.slug }}</a>{% else %}—{% endif %}</td>
+              <td class="num nowrap">
+                {% if h.time is defined %}
+                  <span class="mono">{{ h.time | time_fmt }}</span>
+                {% elif h.n is defined %}
+                  #{{ h.n | thousands }}
+                {% elif h.gap_days is defined %}
+                  {{ h.gap_days | thousands }} days away
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    {# p-index: площадки и число визитов, из которых складывается индекс. #}
+    {% if meta.code == 'p_index' and mine.detail.top %}
+    <section class="stack">
+      <div class="card-title">
+        <h2>What builds the index</h2>
+        {% if mine.detail.to_next %}
+          <span class="muted tiny">{{ mine.detail.to_next | thousands }} more {{ mine.detail.to_next | plural('finish', 'finishes') }} for the next step</span>
+        {% endif %}
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th class="num">#</th><th>Event</th><th class="num">Visits</th></tr>
+          </thead>
+          <tbody>
+            {% for slug, visits in mine.detail.top %}
+            <tr class="{{ 'me' if loop.index <= mine.value }}">
+              <td class="num rank">{{ loop.index }}</td>
+              <td><a href="/events/{{ slug }}">{{ slug }}</a></td>
+              <td class="num">{{ visits | thousands }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    {# Волонтёрские роли: у v-index — счётчики, у All-Rounder — галочки. #}
+    {% if meta.code in ['v_index', 'all_rounder'] and mine.detail.roles %}
+    <section class="stack">
+      <div class="card-title">
+        <h2>Roles</h2>
+        <span class="muted tiny">{{ mine.detail.roles | length }} {{ mine.detail.roles | length | plural('role') }}</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th class="num">{{ 'Done' if meta.code == 'all_rounder' else 'Occasions' }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if meta.code == 'all_rounder' %}
+              {% for r in mine.detail.roles %}
+              <tr>
+                <td>{{ r.role }}</td>
+                <td class="num">
+                  {% if r.done %}<span class="chip green">yes</span>{% else %}<span class="chip">not yet</span>{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              {% for role, occasions in mine.detail.roles %}
+              <tr class="{{ 'me' if loop.index <= mine.value }}">
+                <td>{{ role }}</td>
+                <td class="num">{{ occasions | thousands }}</td>
+              </tr>
+              {% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+  {% endif %}
+
+  <div class="row">
+    <a class="btn secondary" href="/challenges">← All achievements</a>
+    {% if p %}<a class="btn secondary" href="/athletes/{{ p.athlete_id }}/challenges">Your achievements</a>{% endif %}
+  </div>
+
+</div>
+{% endblock %}

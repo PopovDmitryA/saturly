@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block page_title %}Data coverage — {{ site_name }}{% endblock %}
+{% block description %}How much of the world saturly covers: events, event days, finishes and countries, plus what is still catching up.{% endblock %}
+{% block og_title %}Data coverage{% endblock %}
+
+{% block content %}
+<div class="wrap stack" style="gap:1.5rem">
+
+  <section class="hero">
+    <div style="max-width:46rem">
+      <h1>Data coverage</h1>
+      <p class="muted" style="margin-top:.6rem; font-size:1.05rem">
+        An honest look at what is on the site: how many events and how many Saturdays,
+        how far back it goes, and where the edges are.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="tiles">
+      <div class="tile accent">
+        <div class="value">{{ data.finishes | compact }}</div>
+        <div class="label">Finishes on record</div>
+        {% if data.first_day %}<div class="sub">since {{ data.first_day | date_fmt('month') }}</div>{% endif %}
+      </div>
+      <div class="tile">
+        <div class="value">{{ data.events | thousands }}</div>
+        <div class="label">Events</div>
+        <div class="sub">{{ data.active | thousands }} currently active</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ data.event_days | compact }}</div>
+        <div class="label">Event days</div>
+        <div class="sub">one per event per Saturday</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ data.countries }}</div>
+        <div class="label">Countries</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ data.profiles | compact }}</div>
+        <div class="label">Athlete profiles</div>
+        <div class="sub">used to build the rankings</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ data.content_sections | compact }}</div>
+        <div class="label">Event descriptions</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ data.last_day | date_fmt('short') }}</div>
+        <div class="label">Latest event day</div>
+        {% if data.first_day %}<div class="sub">first was {{ data.first_day | date_fmt('short') }}</div>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title"><h2>Where the edges are</h2></div>
+    <div class="stack" style="gap:.7rem">
+      <p class="small">
+        The most recent weeks can be incomplete while results are still coming in. A Saturday
+        may show fewer events than actually took place, and a runner's newest finish may take a
+        little while to appear on their profile.
+      </p>
+      <p class="small">
+        Because of that, the front page always shows the <strong>last fully collected
+        Saturday</strong> rather than the most recent one. The numbers there are meant to be
+        comparable week to week, so we would rather be a few days behind than wrong.
+      </p>
+      <p class="small">
+        Older history is as complete as the published record allows. Where an event changed its
+        name or moved, the results stay attached to the event, so long histories stay in one
+        place. Cancelled Saturdays are simply absent — they are not zeroes.
+      </p>
+      <p class="small muted">
+        Something looks wrong? It probably is. Tell us what and where, and it goes on the list.
+      </p>
+    </div>
+  </section>
+
+  {% if countries %}
+  <section>
+    <div class="card-title">
+      <h2>Countries</h2>
+      <span class="muted small">{{ countries | length }} in the catalogue</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Country</th>
+            <th class="num">Active events</th>
+            <th class="num">All events</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in countries %}
+            <tr>
+              <td>
+                <a href="/events?country={{ c.iso2 }}">{{ c.iso2 | flag }} {{ c.name }}</a>
+              </td>
+              <td class="num">{{ c.events | thousands }}</td>
+              <td class="num muted">{{ c.total | thousands }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="tiny muted" style="margin-top:.6rem">
+      Events that have closed stay in the catalogue so their history remains readable,
+      which is why the two columns differ.
+    </p>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}
