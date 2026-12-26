@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0A0E17">
+  <meta name="description" content="Приглашение организатора в saturly finish.">
+  <title>Приглашение организатора · saturly finish</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0A0E17; --surface: #1B2537; --text: #EEF2F9; --muted: #A7B1C3; --line: #354157; --primary: #AAA3FF; --on-primary: #141B2B; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { width: 100%; max-width: 420px; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; font-size: 18px; font-weight: 700; }
+    .brand-mark { display: flex; align-items: end; gap: 3px; width: 42px; height: 42px; padding: 10px 8px; border-radius: 12px; background: var(--surface); }
+    .brand-mark i { width: 3px; height: 13px; background: linear-gradient(#FF9A5A, #FF5E7A); border-radius: 2px; }
+    .brand-mark i:nth-child(2), .brand-mark i:nth-child(4) { height: 18px; }
+    .brand-mark i:nth-child(3) { height: 23px; }
+    section { padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+    h1 { margin: 0 0 12px; font-size: 26px; line-height: 1.2; }
+    p { margin: 0 0 12px; }
+    .event { font-weight: 600; overflow-wrap: anywhere; }
+    .muted { color: var(--muted); }
+    .button { display: flex; justify-content: center; align-items: center; min-height: 52px; margin-top: 24px; padding: 12px 16px; border-radius: 14px; background: var(--primary); color: var(--on-primary); font-weight: 700; text-align: center; text-decoration: none; }
+    .button:focus-visible { outline: 3px solid var(--text); outline-offset: 4px; }
+    [hidden] { display: none !important; }
+    .hint { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>saturly finish</div>
+    <section aria-live="polite">
+      <h1 id="title">Подключение организатора</h1>
+      <p id="event" class="event" hidden></p>
+      <p id="message" class="muted">Открываем приглашение в приложении.</p>
+      <a id="open" class="button" rel="noreferrer" hidden>Открыть в saturly finish</a>
+      <p id="hint" class="hint" hidden>Если приложение не открылось, нажмите кнопку.</p>
+    </section>
+  </main>
+  <script>
+    function invitationTarget(href) {
+      if (typeof href !== 'string' || href.length > 4096) return null;
+      let source;
+      try { source = new URL(href); } catch { return null; }
+      if (source.protocol !== 'https:' || !['saturly.run', 'www.saturly.run'].includes(source.hostname) || source.port || source.username || source.password || !/^\/j\/?$/.test(source.pathname)) return null;
+      const query = source.searchParams;
+      const fragment = new URLSearchParams(source.hash.slice(1));
+      if (query.has('k') || query.has('adminKey') || fragment.getAll('k').length !== 1) return null;
+      if (['s', 't', 'n', 'c'].some((field) => query.getAll(field).length > 1)) return null;
+      const id = (query.get('s') || '').toLowerCase();
+      const key = (fragment.get('k') || '').trim().toUpperCase();
+      const check = (query.get('c') || '').toLowerCase();
+      if (!/^[0-9a-f]{8}$/.test(id) || !/^(?:\d{4}|[A-Z2-9]{6})$/.test(key)) return null;
+      if (query.has('c')) {
+        if (!/^[0-9a-f]{8}$/.test(check)) return null;
+        let hash = 0x811c9dc5;
+        for (const ch of `${id}:${key}`) {
+          hash ^= ch.charCodeAt(0);
+          hash = Math.imul(hash, 0x01000193) >>> 0;
+        }
+        if (hash.toString(16).padStart(8, '0') !== check) return null;
+      }
+      const createdAt = query.get('t');
+      if (createdAt !== null && (!/^\d+$/.test(createdAt) || !Number.isSafeInteger(Number(createdAt)))) return null;
+      const name = (query.get('n') || '').trim().slice(0, 60);
+      const params = new URLSearchParams({ s: id });
+      if (createdAt !== null) params.set('t', createdAt);
+      if (name) params.set('n', name);
+      if (check) params.set('c', check);
+      return { url: `run5k:j?${params.toString()}#${new URLSearchParams({ k: key })}`, name };
+    }
+
+    (() => {
+      const english = !navigator.language.toLowerCase().startsWith('ru');
+      document.documentElement.lang = english ? 'en' : 'ru';
+      document.title = english ? 'Organizer invitation · saturly finish' : 'Приглашение организатора · saturly finish';
+      const title = document.getElementById('title');
+      const message = document.getElementById('message');
+      const invitation = invitationTarget(window.location.href);
+      if (!invitation) {
+        title.textContent = english ? 'Invitation unavailable' : 'Приглашение недоступно';
+        message.textContent = english ? 'Ask the organizer to send the invitation link again.' : 'Попросите организатора прислать ссылку ещё раз.';
+        return;
+      }
+      title.textContent = english ? 'Join as an organizer' : 'Подключение организатора';
+      const event = document.getElementById('event');
+      event.textContent = invitation.name;
+      event.hidden = !invitation.name;
+      message.textContent = english ? 'This invitation connects your phone as an organizer of this event.' : 'Приглашение подключит этот телефон как организатора забега.';
+      const open = document.getElementById('open');
+      open.href = invitation.url;
+      open.textContent = english ? 'Open in saturly finish' : 'Открыть в saturly finish';
+      open.hidden = false;
+      const hint = document.getElementById('hint');
+      hint.textContent = english ? 'If the app did not open, tap the button.' : 'Если приложение не открылось, нажмите кнопку.';
+      hint.hidden = false;
+      window.location.replace(invitation.url);
+    })();
+  </script>
+</body>
+</html>

@@ -18,6 +18,21 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
+    // Mobile invitations keep the organizer key in the fragment, on the phone.
+    if (url.pathname === "/j" || url.pathname === "/j/") {
+      if (!["GET", "HEAD"].includes(request.method)) {
+        return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      const assetUrl = new URL("/j/", url.origin);
+      const asset = await env.ASSETS.fetch(new Request(assetUrl, { method: request.method }));
+      const response = new Response(asset.body, asset);
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      response.headers.set("X-Content-Type-Options", "nosniff");
+      response.headers.set("Cache-Control", "no-store");
+      return response;
+    }
+
     if (url.pathname === "/api/subscribe") {
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       let body;
